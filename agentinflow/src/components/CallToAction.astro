@@ -1,23 +1,19 @@
 ---
-// Closing call to action: centred pitch flanked by rotating objects.
+// Closing call to action: the pitch, and the GO key from the hero's keypad.
 //
 // The button points at the Services page form rather than a booking tool.
 // When a scheduling system exists, this href and the label are the only
 // things that change.
-import CtaObject from './CtaObject.astro';
+//
+// The key goes to the same place as the button. Pressed, it slams down first
+// and then takes you there. It is a second way in for a pointer, not for the
+// keyboard or a screen reader, which already have the button.
+//
+// As in the hero, a still picture stands in where the 3D cannot run. Both are
+// made by tools/render-stills.mjs.
+import goStill from '../assets/go-key.webp';
 
 const CTA_HREF = '/service/#contact';
-
-// A single decorative panel, on the right. Purely decorative: it moves on
-// its own, takes no pointer events and is hidden from assistive tech.
-// The copy takes everything else, which is the point of a CTA - one object
-// is punctuation, two start competing with the thing being asked for.
-const panels = [
-    { side: 'right', shape: 'grid', tone: 'warm', spin: '14s', dir: 'normal' }
-];
-
-const bySide = (side) => panels.filter((pn) => pn.side === side);
-
 ---
 
 {/* id="contact" so agentinflow.com/#contact still lands somewhere. The old
@@ -27,12 +23,6 @@ const bySide = (side) => panels.filter((pn) => pn.side === side);
     id="contact" over on /service/. */}
 <section class="cta" id="contact">
     <div class="cta-grid">
-        {bySide('left').length > 0 && (
-            <div class="panel-col" aria-hidden="true">
-                {bySide('left').map((pn) => <CtaObject shape={pn.shape} tone={pn.tone} spin={pn.spin} dir={pn.dir} />)}
-            </div>
-        )}
-
         <div class="cta-copy">
             <h2>Lead in your<br /><span>Industry</span></h2>
             <p>
@@ -40,21 +30,29 @@ const bySide = (side) => panels.filter((pn) => pn.side === side);
                 you down and we will tell you whether it is worth automating.
             </p>
             <a class="cta-button" href={CTA_HREF}>
-                <span class="cta-dot" aria-hidden="true"></span>
+                <span class="cta-dot" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="7" y1="17" x2="17" y2="7" />
+                        <polyline points="7 7 17 7 17 17" />
+                    </svg>
+                </span>
                 Connect with us
             </a>
         </div>
 
-        {bySide('right').length > 0 && (
-            <div class="panel-col" aria-hidden="true">
-                {bySide('right').map((pn) => <CtaObject shape={pn.shape} tone={pn.tone} spin={pn.spin} dir={pn.dir} />)}
-            </div>
-        )}
+        <a class="go-key" href={CTA_HREF} tabindex="-1" aria-hidden="true">
+            <img class="go-still" src={goStill.src} width={goStill.width} height={goStill.height} alt="" loading="lazy"
+                decoding="async" />
+        </a>
     </div>
+    <canvas class="go-canvas" aria-hidden="true"></canvas>
 </section>
 
 <style>
     .cta {
+        --glow: 0;
+        position: relative;
         padding: clamp(3rem, 8vh, 6rem) 1.5rem clamp(4rem, 10vh, 7rem);
         background-color: var(--bg);
     }
@@ -74,11 +72,23 @@ const bySide = (side) => panels.filter((pn) => pn.side === side);
         background:
             radial-gradient(70% 90% at 50% 50%, rgba(255, 255, 255, 0.035) 0%, transparent 70%),
             var(--bg-alt);
+        position: relative;
+    }
+
+    /* The key's light on the panel around it. */
+    .cta-grid::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        background: radial-gradient(75% 60% at 50% 78%, rgba(var(--accent-rgb), 0.42), transparent 75%);
+        opacity: calc(var(--glow) * 0.7);
+        pointer-events: none;
     }
 
     /* --- Copy --- */
     .cta-copy {
-        grid-row: 1;
+        position: relative;
         text-align: center;
         padding: clamp(1rem, 4vh, 3rem) 0;
     }
@@ -94,6 +104,7 @@ const bySide = (side) => panels.filter((pn) => pn.side === side);
 
     .cta-copy h2 span {
         color: var(--accent);
+        color: color-mix(in srgb, var(--accent), #e2476a calc(var(--glow) * 60%));
     }
 
     .cta-copy p {
@@ -124,12 +135,38 @@ const bySide = (side) => panels.filter((pn) => pn.side === side);
         box-shadow: 0 16px 34px rgba(0, 0, 0, 0.5);
     }
 
+    /* The nav button's arrow, down to the turn it makes on hover. */
     .cta-dot {
+        display: grid;
+        place-items: center;
         width: 2.5rem;
         height: 2.5rem;
         border-radius: 50%;
-        background-color: var(--accent);
+        background-color: var(--cta-bg);
+        color: var(--cta-text);
+        transition: background-color 0.25s ease;
         animation: cta-pulse 2.8s ease-in-out infinite;
+    }
+
+    .cta-dot svg {
+        width: 16px;
+        height: 16px;
+    }
+
+    .cta-button:hover .cta-dot,
+    .cta-button:focus-visible .cta-dot {
+        background-color: var(--cta-hover);
+    }
+
+    .cta-button:hover .cta-dot svg,
+    .cta-button:focus-visible .cta-dot svg {
+        animation: cta-arrow-spin 0.6s cubic-bezier(0.65, 0, 0.35, 1);
+    }
+
+    @keyframes cta-arrow-spin {
+        to {
+            transform: rotate(360deg);
+        }
     }
 
     @keyframes cta-pulse {
@@ -144,33 +181,69 @@ const bySide = (side) => panels.filter((pn) => pn.side === side);
         }
     }
 
-    /* --- Panels ---
-       Decoration only: no pointer events, so hover and click do nothing and
-       the objects cannot swallow a click meant for the page. */
-    .panel-col {
-        display: grid;
-        align-content: center;
-        gap: 1.25rem;
-        pointer-events: none;
+    /* --- The key ---
+       The box is the space it takes up. The picture and the 3D both stand in it. */
+    .go-key {
+        position: relative;
+        z-index: 2;
+        display: block;
+        justify-self: center;
+        width: min(100%, 300px);
+        aspect-ratio: 1 / 0.86;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    .go-still {
+        display: block;
+        width: 100%;
+        height: auto;
         user-select: none;
+        -webkit-user-drag: none;
+        /* Its glow runs to the edges of the picture, and would end there in a line. */
+        mask: linear-gradient(to right, transparent, #000 8% 92%, transparent),
+            linear-gradient(transparent, #000 8% 90%, transparent);
+        mask-composite: intersect;
     }
 
-    /* --- Layout ---
-       Objects only appear once there is room; below this the section is the
-       copy alone rather than a cramped three-column squeeze. */
-    @media (max-width: 900px) {
-        .panel-col {
-            display: none;
-        }
+    /* Reaches above the section, or the key would be cut off as it comes in. */
+    .go-canvas {
+        display: none;
+        position: absolute;
+        z-index: 1;
+        left: 0;
+        bottom: 0;
+        width: 100%;
+        height: calc(100% + 260px);
+        pointer-events: none;
     }
 
+    .is-3d .go-canvas {
+        display: block;
+        opacity: 0;
+    }
+
+    .is-3d .go-still {
+        visibility: hidden;
+    }
+
+    .is-live .go-canvas {
+        opacity: 1;
+        transition: opacity 0.3s ease;
+    }
+
+    /* --- Layout --- */
     @media (min-width: 901px) {
-        /* Copy takes the free track, the panel a small fixed one. Fractional
-           widths let the panel stretch and swallow the copy - the object is
-           punctuation, so it gets a width and never a share. */
         .cta-grid {
-            grid-template-columns: minmax(0, 1fr) 158px;
-            gap: clamp(2.5rem, 6vw, 5rem);
+            grid-template-columns: minmax(0, 1fr) clamp(320px, 34vw, 420px);
+            gap: clamp(1.5rem, 3vw, 3rem);
+        }
+
+        .cta-grid::before {
+            background-image: radial-gradient(48% 85% at 78% 55%, rgba(var(--accent-rgb), 0.42), transparent 75%);
+        }
+
+        .go-key {
+            width: 100%;
         }
     }
 
@@ -185,8 +258,77 @@ const bySide = (side) => panels.filter((pn) => pn.side === side);
         }
 
 
-        .cta-dot {
-            animation: none;
+        .cta-dot,
+        .cta-button .cta-dot svg {
+            animation: none !important;
         }
     }
 </style>
+
+<script>
+    const section = document.querySelector<HTMLElement>('.cta')!;
+
+    // Whether the 3D can run was settled for the hero. If it could not up there,
+    // it is not tried again down here, and the key is a picture and a link.
+    if (document.querySelector('.hero.is-3d')) {
+        const links = section.querySelectorAll<HTMLAnchorElement>('.go-key, .cta-button');
+        const panel = section.querySelector<HTMLElement>('.cta-grid')!;
+        let key: Awaited<ReturnType<typeof import('../scripts/gokey3d.js').mount>> | null = null;
+        const HOVER = 0.6;
+        /** From the key hitting the bottom to leaving, so that it can be seen. */
+        const LINGER_MS = 320;
+        /** Leaves by then in any case: a link must never hang on an effect. */
+        const AT_MOST_MS = 700;
+
+        const giveUp = () => {
+            key = null;
+            section.classList.remove('is-3d', 'is-live');
+            section.style.removeProperty('--glow');
+        };
+        section.classList.add('is-3d');
+
+        // Built a screen or so before it is needed. The code is the hero's, so
+        // it is already here.
+        new IntersectionObserver((entries, self) => {
+            if (!entries.some((e) => e.isIntersecting)) return;
+            self.disconnect();
+            import('../scripts/gokey3d.js')
+                .then((m) => m.mount(section, giveUp))
+                .then((mounted) => {
+                    if (!section.classList.contains('is-3d')) return;
+                    key = mounted;
+                    section.classList.add('is-live');
+                })
+                .catch(giveUp);
+        }, { rootMargin: '900px 0px' }).observe(section);
+
+        const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+        let leaving = false;
+        for (const link of links) {
+            // The button and the key are one thing: touch either and it gives.
+            link.addEventListener('pointerenter', (e) => e.pointerType === 'mouse' && key?.hold(HOVER));
+            link.addEventListener('pointerleave', () => key?.hold(0));
+            link.addEventListener('focus', () => link.matches(':focus-visible') && key?.hold(HOVER));
+            link.addEventListener('blur', () => key?.hold(0));
+            link.addEventListener('click', async (e) => {
+                // Opening it in a new tab leaves this page where it is.
+                if (!key || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                e.preventDefault();
+                if (leaving) return;
+                leaving = true;
+                const hit = key.slam().then(() => {
+                    panel.animate({ translate: ['0 0', '0 6px', '0 -2px', '0 0'] }, { duration: 300, easing: 'ease-out' });
+                    return wait(LINGER_MS);
+                });
+                await Promise.race([hit, wait(AT_MOST_MS)]);
+                window.location.assign(link.href);
+            });
+        }
+        // Back from the form, the page may be just as it was left: slammed.
+        window.addEventListener('pageshow', (e) => {
+            if (!e.persisted) return;
+            leaving = false;
+            key?.release();
+        });
+    }
+</script>
