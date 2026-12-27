@@ -17,6 +17,7 @@ const projects = [
         title: 'Prescription price comparison platform',
         problem: 'Patients had no straightforward way to see what the same prescription costs at different pharmacies, so most paid whatever their usual one charged.',
         url: 'https://bellemeade-advisors.onrender.com/',
+        image: '/img/work-bellemeade.webp',
         metric: '2 weeks',
         metricLabel: 'brief to live, progress shared at every stage'
     },
@@ -26,6 +27,7 @@ const projects = [
         title: 'Cultural exchange and scholarship programme site',
         problem: 'CCB promotes cultural exchange and youth leadership through scholarships and community impact, and needed a public home for that work.',
         url: 'https://www.crossingculturalboundaries.com/',
+        image: '/img/work-ccb.webp',
         metric: '1 week',
         metricLabel: 'brief to live, progress shared at every stage'
     }
@@ -65,7 +67,12 @@ const projects = [
                         <div class="turntable">
                             <div class="laptop">
                                 <div class="lid">
-                                    <div class="screen"><span>AF</span></div>
+                                    <div class="screen">
+                                        {/* Screenshot of the live home page. Empty alt: the
+                                            link's aria-label already names the site. */}
+                                        <img src={pr.image} alt="" width="720" height="432"
+                                            loading="lazy" decoding="async" />
+                                    </div>
                                 </div>
                                 <div class="base">
                                     <div class="keyboard"></div>
@@ -295,20 +302,17 @@ const projects = [
     .screen {
         position: absolute;
         inset: 7px;
-        display: grid;
-        place-items: center;
+        overflow: hidden;
         border-radius: 3px;
         background: #000;
-        box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.9);
     }
 
-    .screen span {
-        font-family: var(--font-display);
-        font-size: 2.1rem;
-        font-weight: 700;
-        letter-spacing: -0.02em;
-        color: var(--accent);
-        text-shadow: 0 0 22px rgba(var(--accent-rgb), 0.55);
+    .screen img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: top;
     }
 
     /* --- Layout --- */
