@@ -146,6 +146,13 @@ const keys = keyRects.filter((_, i) => i !== RETURN_KEY).join('');
         margin: 0 auto;
     }
 
+    /* A phone has no room to spend on a gap that size. */
+    @media (max-width: 680px) {
+        .work {
+            padding-top: 4rem;
+        }
+    }
+
     /* --- Heading --- */
     .work-head {
         margin-bottom: clamp(2.5rem, 6vh, 4rem);
@@ -484,6 +491,8 @@ const keys = keyRects.filter((_, i) => i !== RETURN_KEY).join('');
 </style>
 
 <script>
+    import { spring } from '../scripts/spring';
+
     // The laptops open as you reach them, then the page on their screen scrolls
     // while you scroll this one. The pointer turns them.
     //
@@ -501,30 +510,6 @@ const keys = keyRects.filter((_, i) => i !== RETURN_KEY).join('');
 
     const clamp = (v: number) => Math.min(1, Math.max(0, v));
     const between = (v: number, from: number, to: number) => clamp((v - from) / (to - from));
-
-    // damping 1 stops dead; below that it runs past and settles.
-    function spring(value: number, stiffness: number, damping: number) {
-        let speed = 0;
-        const drag = 2 * damping * Math.sqrt(stiffness);
-        return {
-            target: value,
-            get value() {
-                return value;
-            },
-            step(dt: number) {
-                speed += (stiffness * (this.target - value) - drag * speed) * dt;
-                value += speed * dt;
-                if (Math.abs(this.target - value) > 0.0005 || Math.abs(speed) > 0.0005) return true;
-                value = this.target;
-                speed = 0;
-                return false;
-            },
-            jump(to: number) {
-                value = to;
-                speed = 0;
-            }
-        };
-    }
 
     function mount(card: HTMLElement) {
         const scene = card.querySelector<HTMLElement>('.laptop-scene')!;

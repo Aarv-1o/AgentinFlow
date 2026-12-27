@@ -9,8 +9,8 @@
 //   in:  start { canvas, labels, view, scroll }, view, scroll, pointer, running
 //   out: ready, page { p, glow, slammed }, say, stop
 //
-// Units: one grid cell of the drawing is one world unit. The drawing's x is
-// world x, its y is world z, and its pixel lift is world y at 92px a unit.
+// Units: one key's cell is one world unit. The sizes below were first drawn in
+// pixels, 92 to a cell, on a sheet 640 wide.
 import {
     AdditiveBlending,
     BoxGeometry,
@@ -42,10 +42,10 @@ import {
 
 const { clamp, damp, degToRad, lerp, smoothstep } = MathUtils;
 
-// --- The drawing's numbers ---------------------------------------------------
+// --- Proportions -------------------------------------------------------------
 const VIEWBOX = { x: 80, y: 90, w: 640 };
 const PLATE_CENTRE = { x: 400, y: 289.6 };
-// Screen pixels per world unit in the drawing: U / sin(isometric foreshortening).
+// Pixels per world unit on that sheet: 92 / sin(isometric foreshortening).
 const DRAWING_PPU = 92 / Math.sqrt(2 / 3);
 const ISO_AZIMUTH = 45;
 const ISO_ELEVATION = 35.264;
@@ -64,6 +64,9 @@ const KEYS = [
 const GO = 3;
 
 const FOV = 20;
+// How far off the camera starts, in world units, on every screen. Fixed so that
+// the first frame always matches the still picture it takes over from.
+const START_DISTANCE = 18.4;
 const WINE = '#8e2039';
 const DAYLIGHT = { sun: 2.2, room: 0.7 };
 // Where in the scroll GO goes down, and where it comes back up. Two values, so
@@ -279,7 +282,7 @@ const PATH = {
  */
 async function start({ canvas, labels, view: firstView, scroll: firstScroll }) {
     // The caveat flag refuses a browser that would draw in software, which is
-    // slower than the drawing it would replace.
+    // worse than the still picture it would replace.
     const context = canvas.getContext('webgl2', {
         alpha: true,
         antialias: true,
@@ -413,7 +416,9 @@ async function start({ canvas, labels, view: firstView, scroll: firstScroll }) {
 
         // Zoom multiplies rather than adds, so the approach feels even.
         const ppu = view.startPpu * Math.pow(view.endPpu / view.startPpu, close);
-        const distance = view.h / (2 * Math.tan(degToRad(FOV / 2)) * ppu);
+        const endDistance = view.h / (2 * Math.tan(degToRad(FOV / 2)) * view.endPpu);
+        const distance = START_DISTANCE * Math.pow(endDistance / START_DISTANCE, close);
+        camera.fov = 2 * MathUtils.radToDeg(Math.atan(view.h / (2 * distance * ppu)));
         aim.copy(aimEnd).multiplyScalar(onGo);
         aim.y += shake;
         camera.position.set(
@@ -423,10 +428,10 @@ async function start({ canvas, labels, view: firstView, scroll: firstScroll }) {
         );
         camera.lookAt(aim);
 
-        // Slides the picture so the aim point starts where the drawing has it
+        // Slides the picture so the aim point starts where the still picture has it
         // and ends in the middle of the screen, just above the line of text.
         const x = lerp(view.startX, view.w / 2, onGo);
-        const y = lerp(view.startY, view.h * (view.w < view.h ? 0.42 : 0.5), onGo);
+        const y = lerp(view.startY, view.h * (view.w < view.h ? 0.48 : 0.5), onGo);
         camera.setViewOffset(view.w, view.h, view.w / 2 - x, view.h / 2 - y, view.w, view.h);
     };
 
@@ -566,7 +571,7 @@ async function start({ canvas, labels, view: firstView, scroll: firstScroll }) {
     const pace = { frames: 0, total: 0 };
 
     // Trades sharpness for speed on a machine that cannot keep up, and hands
-    // back to the drawing if even that is not enough.
+    // back to the still picture if even that is not enough.
     const watchPace = (ms) => {
         // Judged over two seconds rather than a number of frames: the slower
         // the machine, the longer it would otherwise be left struggling.
