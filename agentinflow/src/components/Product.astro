@@ -1,89 +1,154 @@
 ---
-// "Our product" - the one thing we ship for ourselves rather than for a
-// client. Sits below Our work, with its own top padding for the gap.
+// "Our products" - what we ship for ourselves rather than for a client.
+// Sits below Our work, with its own top padding for the gap.
 //
-// The mark is redrawn as inline SVG rather than shipping the store icon as
-// a PNG: it scales, it costs a couple of kilobytes, and the glow can be a
-// real blur instead of being baked into the image.
+// Copy stays close to what each product says about itself: the GitNomad and
+// The Knight store listings, and rooms.zextiriaai.com.
 //
-// Only the Play Store link is listed. The github.com/rraval/git-nomad repo
-// is a different project - a Rust CLI by rraval for syncing work-in-progress
-// branches - not the source for this app, so linking it here would credit
-// someone else's work as ours.
-const PRODUCT = {
-    name: 'GitNomad',
-    tagline: 'Mobile Git IDE',
-    // Kept deliberately close to what the store listing itself claims.
-    blurb: 'Git that travels with you. Browse repositories, read and edit code, and keep your branches moving from an Android device - no laptop required.',
-    store: 'https://play.google.com/store/apps/details?id=dev.gitnomad.app',
-    platform: 'Android · Google Play'
-};
+// GitNomad's mark is redrawn as inline SVG rather than shipping the store
+// icon as a PNG: it scales, it costs a couple of kilobytes, and the glow can
+// be a real blur instead of being baked into the image. The others set
+// `icon` and use their own artwork.
+//
+// GitNomad lists only the Play Store link. The github.com/rraval/git-nomad
+// repo is a different project - a Rust CLI by rraval for syncing
+// work-in-progress branches - not the source for this app, so linking it
+// here would credit someone else's work as ours.
+//
+// The Knight has no link on purpose. It is in closed testing, so its Play
+// Store page is a 404 for the public. Give it a `link` once it is released.
+// Cards omit the button when link is null.
+const products = [
+    {
+        name: 'GitNomad',
+        tagline: 'Mobile Git IDE',
+        blurb: 'Git that travels with you. Browse repositories, read and edit code, and keep your branches moving from an Android device - no laptop required.',
+        icon: null,
+        link: {
+            label: 'Get it on Google Play',
+            href: 'https://play.google.com/store/apps/details?id=dev.gitnomad.app'
+        },
+        platform: 'Android · Google Play'
+    },
+    {
+        name: 'Zextiria Rooms',
+        tagline: 'Shared AI workspace',
+        blurb: 'One room for work that crosses two companies. Your client joins from a link, everyone brings the AI they already use, and agents propose while people approve.',
+        icon: '/img/product-zextiria-rooms.svg',
+        link: {
+            label: 'Visit Zextiria Rooms',
+            href: 'https://rooms.zextiriaai.com/'
+        },
+        platform: 'Web · Free to start'
+    },
+    {
+        name: 'The Knight',
+        tagline: 'Gym and nutrition tracker',
+        blurb: 'Holds you to the goals you set. Training, food and weight are judged every day: keep your word and your rank climbs, fall short and it costs you.',
+        icon: '/img/product-the-knight.webp',
+        link: null,
+        platform: 'Android · In closed testing'
+    }
+];
 ---
 
 <section class="product" id="product">
     <div class="product-inner">
         <header class="product-head">
-            <span class="eyebrow">Our product</span>
+            <span class="eyebrow">Our products</span>
             <h2>What we build when the brief is ours</h2>
         </header>
+    </div>
 
-        <div class="product-card">
-            <div class="mark-wrap" aria-hidden="true">
-                <svg class="mark" viewBox="0 0 120 120" role="presentation">
-                    <defs>
-                        <linearGradient id="nomadBg" x1="0" y1="0" x2="0.55" y2="1">
-                            <stop offset="0%" stop-color="#24344f" />
-                            <stop offset="55%" stop-color="#182742" />
-                            <stop offset="100%" stop-color="#0f1626" />
-                        </linearGradient>
-                        <radialGradient id="dotGlow" cx="50%" cy="50%" r="50%">
-                            <stop offset="0%" stop-color="#f79b2c" stop-opacity="0.55" />
-                            <stop offset="100%" stop-color="#f79b2c" stop-opacity="0" />
-                        </radialGradient>
-                    </defs>
+    {/* Outside .product-inner so the neighbouring cards can run to the edges
+        of the screen while the active one stays on the page column. */}
+    <div class="carousel" role="group" aria-roledescription="carousel" aria-label="Our products">
+        <ul class="product-list">
+            {products.map((pr) => (
+                <li class="product-card">
+                    <div class="mark-wrap" aria-hidden="true">
+                        {pr.icon ? (
+                            <img class="mark" src={pr.icon} alt="" width="264" height="264"
+                                loading="lazy" decoding="async" />
+                        ) : (
+                            <svg class="mark" viewBox="0 0 120 120" role="presentation">
+                                <defs>
+                                    <linearGradient id="nomadBg" x1="0" y1="0" x2="0.55" y2="1">
+                                        <stop offset="0%" stop-color="#24344f" />
+                                        <stop offset="55%" stop-color="#182742" />
+                                        <stop offset="100%" stop-color="#0f1626" />
+                                    </linearGradient>
+                                    <radialGradient id="dotGlow" cx="50%" cy="50%" r="50%">
+                                        <stop offset="0%" stop-color="#f79b2c" stop-opacity="0.55" />
+                                        <stop offset="100%" stop-color="#f79b2c" stop-opacity="0" />
+                                    </radialGradient>
+                                </defs>
 
-                    <rect x="2" y="2" width="116" height="116" rx="30" fill="url(#nomadBg)" />
+                                <rect x="2" y="2" width="116" height="116" rx="30" fill="url(#nomadBg)" />
 
-                    <!-- Halo behind the ring, clipped by the tile's corner radius -->
-                    <clipPath id="tileClip">
-                        <rect x="2" y="2" width="116" height="116" rx="30" />
-                    </clipPath>
-                    <g clip-path="url(#tileClip)">
-                        <circle cx="86" cy="30" r="40" fill="url(#dotGlow)" />
-                    </g>
+                                {/* Halo behind the ring, clipped by the tile's corner radius */}
+                                <clipPath id="tileClip">
+                                    <rect x="2" y="2" width="116" height="116" rx="30" />
+                                </clipPath>
+                                <g clip-path="url(#tileClip)">
+                                    <circle cx="86" cy="30" r="40" fill="url(#dotGlow)" />
+                                </g>
 
-                    <!-- The N: two uprights and a diagonal, ball terminals -->
-                    <g stroke="#f2ece1" stroke-width="11" stroke-linecap="round" fill="none">
-                        <path d="M36 32 L36 89" />
-                        <path d="M36 32 L86 89" />
-                        <path d="M86 89 L86 34" />
-                    </g>
-                    <g fill="#f2ece1">
-                        <circle cx="36" cy="32" r="7.5" />
-                        <circle cx="36" cy="89" r="7.5" />
-                        <circle cx="86" cy="89" r="7.5" />
-                    </g>
+                                {/* The N: two uprights and a diagonal, ball terminals */}
+                                <g stroke="#f2ece1" stroke-width="11" stroke-linecap="round" fill="none">
+                                    <path d="M36 32 L36 89" />
+                                    <path d="M36 32 L86 89" />
+                                    <path d="M86 89 L86 34" />
+                                </g>
+                                <g fill="#f2ece1">
+                                    <circle cx="36" cy="32" r="7.5" />
+                                    <circle cx="36" cy="89" r="7.5" />
+                                    <circle cx="86" cy="89" r="7.5" />
+                                </g>
 
-                    <!-- Ring terminal, the one accent on the mark -->
-                    <circle cx="86" cy="30" r="10" fill="none" stroke="#f79b2c" stroke-width="6" />
-                    <circle cx="86" cy="30" r="3.4" fill="#f79b2c" />
-                </svg>
+                                {/* Ring terminal, the one accent on the mark */}
+                                <circle cx="86" cy="30" r="10" fill="none" stroke="#f79b2c" stroke-width="6" />
+                                <circle cx="86" cy="30" r="3.4" fill="#f79b2c" />
+                            </svg>
+                        )}
+                    </div>
+
+                    <div class="product-text">
+                        <h3>
+                            {pr.name}
+                            <span class="product-tagline">{pr.tagline}</span>
+                        </h3>
+                        <p>{pr.blurb}</p>
+
+                        <div class="product-foot">
+                            {pr.link && (
+                                <a class="store-link" href={pr.link.href} target="_blank" rel="noopener">
+                                    {pr.link.label}
+                                    <span class="arrow" aria-hidden="true">↗</span>
+                                </a>
+                            )}
+                            <span class="platform">{pr.platform}</span>
+                        </div>
+                    </div>
+                </li>
+            ))}
+        </ul>
+
+        <div class="controls">
+            <div class="picker">
+                {products.map((pr, i) => (
+                    <button type="button" class="pick" aria-current={i === 0 ? 'true' : undefined}>
+                        {pr.name}
+                    </button>
+                ))}
             </div>
-
-            <div class="product-text">
-                <h3>
-                    {PRODUCT.name}
-                    <span class="product-tagline">{PRODUCT.tagline}</span>
-                </h3>
-                <p>{PRODUCT.blurb}</p>
-
-                <div class="product-foot">
-                    <a class="store-link" href={PRODUCT.store} target="_blank" rel="noopener">
-                        Get it on Google Play
-                        <span class="arrow" aria-hidden="true">↗</span>
-                    </a>
-                    <span class="platform">{PRODUCT.platform}</span>
-                </div>
+            <div class="steps">
+                <button type="button" class="step" data-step="-1" aria-label="Previous product" aria-disabled="true">
+                    <span aria-hidden="true">←</span>
+                </button>
+                <button type="button" class="step" data-step="1" aria-label="Next product">
+                    <span aria-hidden="true">→</span>
+                </button>
             </div>
         </div>
     </div>
@@ -125,16 +190,144 @@ const PRODUCT = {
         color: var(--heading);
     }
 
-    /* --- Card --- */
+    /* --- Carousel ---
+       A native scroller with snap points, so swipe, trackpad and momentum all
+       come from the browser. The script only moves it and marks the active
+       card. */
+    .carousel {
+        /* 4rem is the page gutter on both sides: the section's 1.5rem plus
+           the 8px default margin on body. Keeps the card on the same column
+           as the heading. */
+        --card: min(880px, 100cqw - 4rem);
+        container-type: inline-size;
+        /* Cancels both, so the track runs to the true edges of the screen.
+           Not 50vw, which counts the scrollbar and lets the page slide. */
+        margin-inline: calc(-1.5rem - 8px);
+    }
+
+    .product-list {
+        position: relative;
+        display: flex;
+        gap: clamp(0.75rem, 2vw, 1.25rem);
+        margin: 0;
+        /* The vertical padding is room for the hover lift, which the
+           scroller would otherwise clip. */
+        padding: 0.75rem calc((100cqw - var(--card)) / 2);
+        list-style: none;
+        overflow-x: auto;
+        overscroll-behavior-x: contain;
+        scroll-snap-type: x mandatory;
+        scrollbar-width: none;
+    }
+
+    .product-list::-webkit-scrollbar {
+        display: none;
+    }
+
+    .controls {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1.5rem;
+        width: var(--card);
+        margin: 1rem auto 0;
+    }
+
+    .picker {
+        display: flex;
+        gap: clamp(1rem, 3vw, 2rem);
+    }
+
+    .pick {
+        min-height: 44px;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--text-dim);
+        font: inherit;
+        font-size: 0.9rem;
+        cursor: pointer;
+        box-shadow: inset 0 -2px 0 transparent;
+        transition: color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .pick:hover {
+        color: var(--text);
+    }
+
+    .pick[aria-current='true'] {
+        color: var(--heading);
+        box-shadow: inset 0 -2px 0 var(--accent);
+    }
+
+    /* Swiping and the names already cover a phone, and there is no width
+       for both rows of controls. */
+    .steps {
+        display: none;
+        gap: 0.6rem;
+    }
+
+    .step {
+        display: grid;
+        place-items: center;
+        width: 46px;
+        height: 46px;
+        padding: 0;
+        border: 1px solid var(--border);
+        border-radius: 50%;
+        background-color: var(--surface);
+        color: var(--heading);
+        font: inherit;
+        font-size: 1.1rem;
+        line-height: 1;
+        cursor: pointer;
+        transition: background-color 0.25s ease, border-color 0.25s ease, opacity 0.25s ease;
+    }
+
+    .step:hover {
+        background-color: var(--cta-bg);
+        border-color: var(--cta-bg);
+    }
+
+    /* aria-disabled rather than disabled, so focus is not dropped when the
+       last press reaches the end. */
+    .step[aria-disabled='true'] {
+        background-color: transparent;
+        border-color: var(--border);
+        opacity: 0.35;
+        cursor: default;
+    }
+
+    .pick:focus-visible,
+    .step:focus-visible {
+        outline: 2px solid var(--heading);
+        outline-offset: 3px;
+    }
+
+    /* --- Cards --- */
     .product-card {
+        box-sizing: border-box;
+        flex: 0 0 var(--card);
+        scroll-snap-align: center;
+        scroll-snap-stop: always;
         display: grid;
         gap: 2rem;
         align-items: center;
+        /* Cards share the tallest one's height. Stacked, spare room goes to
+           the bottom so the icon does not jump between slides. */
+        align-content: start;
         padding: clamp(1.5rem, 3vw, 2.25rem);
         background-color: var(--surface);
         border: 1px solid var(--border);
         border-radius: 1rem;
-        transition: border-color 0.3s ease, transform 0.3s ease;
+        transition: border-color 0.3s ease, transform 0.3s ease, opacity 0.4s ease, scale 0.4s ease;
+    }
+
+    /* Neighbours step back. Scoped to .is-ready, which the script sets, so
+       without JavaScript every card stays at full strength. */
+    .is-ready .product-card:not(.is-active) {
+        opacity: 0.5;
+        cursor: pointer;
     }
 
     .product-card:hover {
@@ -154,7 +347,8 @@ const PRODUCT = {
         border-radius: 26%;
         /* The tile is its own object on the card, so it casts rather than
            sitting flat against the surface. */
-        box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+        /* The hairline keeps a dark icon from melting into the card. */
+        box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 18px 40px rgba(0, 0, 0, 0.55);
         transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
@@ -239,6 +433,22 @@ const PRODUCT = {
         .product-card {
             grid-template-columns: auto minmax(0, 1fr);
             gap: clamp(2rem, 5vw, 3rem);
+            align-content: center;
+        }
+
+        .is-ready .product-card:not(.is-active) {
+            scale: 0.95;
+        }
+
+        /* Neighbours fade out towards the edge of the screen. Only where the
+           gutter is wide enough for the fade to be seen. */
+        .product-list {
+            --fade: calc((100cqw - var(--card)) / 2);
+            mask-image: linear-gradient(90deg, transparent, #000 var(--fade), #000 calc(100% - var(--fade)), transparent);
+        }
+
+        .steps {
+            display: flex;
         }
     }
 
@@ -246,7 +456,9 @@ const PRODUCT = {
 
         .product-card,
         .mark,
-        .store-link {
+        .store-link,
+        .pick,
+        .step {
             transition: none;
         }
 
@@ -260,3 +472,67 @@ const PRODUCT = {
         }
     }
 </style>
+
+<script>
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+    document.querySelectorAll<HTMLElement>('.carousel').forEach((carousel) => {
+        const track = carousel.querySelector<HTMLElement>('.product-list');
+        if (!track) return;
+
+        const cards = [...track.querySelectorAll<HTMLElement>('.product-card')];
+        const picks = [...carousel.querySelectorAll<HTMLElement>('.pick')];
+        const steps = [...carousel.querySelectorAll<HTMLElement>('.step')];
+        let active = -1;
+
+        // Scroll offset that puts a card in the middle of the track.
+        const centred = (card: HTMLElement) =>
+            card.offsetLeft - (track.clientWidth - card.offsetWidth) / 2;
+
+        const goTo = (i: number) => {
+            const card = cards[i];
+            if (!card) return;
+            track.scrollTo({ left: centred(card), behavior: reduced.matches ? 'auto' : 'smooth' });
+        };
+
+        // The scroll position is the only state: whatever moved the track,
+        // the nearest card is the active one.
+        const sync = () => {
+            const gaps = cards.map((card) => Math.abs(centred(card) - track.scrollLeft));
+            const next = gaps.indexOf(Math.min(...gaps));
+            if (next === active) return;
+            active = next;
+
+            cards.forEach((card, i) => card.classList.toggle('is-active', i === active));
+            picks.forEach((pick, i) => {
+                if (i === active) pick.setAttribute('aria-current', 'true');
+                else pick.removeAttribute('aria-current');
+            });
+            steps.forEach((step) => {
+                const target = active + Number(step.dataset.step);
+                step.setAttribute('aria-disabled', String(!cards[target]));
+            });
+        };
+
+        picks.forEach((pick, i) => pick.addEventListener('click', () => goTo(i)));
+        steps.forEach((step) =>
+            step.addEventListener('click', () => goTo(active + Number(step.dataset.step)))
+        );
+
+        // A pointer click on a card that is only peeking in brings it to the
+        // middle instead of following its link. Keyboard activation has
+        // detail 0 and is left alone.
+        cards.forEach((card, i) =>
+            card.addEventListener('click', (e) => {
+                if (i === active || e.detail === 0) return;
+                e.preventDefault();
+                goTo(i);
+            })
+        );
+
+        track.addEventListener('scroll', sync, { passive: true });
+        window.addEventListener('resize', sync);
+        sync();
+        carousel.classList.add('is-ready');
+    });
+</script>
