@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <!-- The Rooms mark: a Z whose path begins and ends on two red nodes — "two
+       nodes and the path between them", which is what the product is. Ink stroke,
+       brand red confined to the dots (the one brand rule). On a near-white tile so
+       it reads on a dark browser tab as well as a light one. -->
+  <rect width="24" height="24" rx="5.5" fill="#f4f3f7"/>
+  <path d="M9.4 6 H18 L6 18 H14.6" fill="none" stroke="#17151f" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="5.6" cy="6" r="2.1" fill="#d54137"/>
+  <circle cx="18.4" cy="18" r="2.1" fill="#d54137"/>
+</svg>
