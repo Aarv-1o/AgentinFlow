@@ -4,7 +4,7 @@
 
 // --- Labels ------------------------------------------------------------------
 // Painted here rather than in the worker, because the page has the typeface.
-// The type size is the drawing's: 15px on a cap 0.82 of a 92px cell wide.
+// Type of 15px on a cap 0.82 of a 92px cell wide.
 const LABEL_SIZE = 15 / 92 / 0.82;
 
 function paintCap(size, label, ground, ink) {
@@ -41,16 +41,20 @@ async function paintLabels() {
     return { caps, goLit };
 }
 
+// How long the first live picture gets to arrive before the still one goes.
+const SETTLE_MS = 150;
+
 /**
- * Takes the hero over from the drawing.
+ * Takes the hero over from the still picture.
  * @param {HTMLElement} hero the pinned section
- * @param {() => void} giveUp called if the 3D cannot run, to restore the drawing
+ * @param {() => void} giveUp called if the 3D cannot run, to restore the still picture
  * @param {(key: number) => void} say told which key is speaking: WEB, AI, N8N, GO
  */
 export async function mount(hero, giveUp, say) {
     const pin = hero.querySelector('.hero-pin');
     const canvas = hero.querySelector('.keypad-canvas');
-    const drawing = hero.querySelector('.keypad');
+    const still = hero.querySelector('.keypad');
+    const line = hero.querySelector('.hero-line');
     if (!canvas.transferControlToOffscreen) throw new Error('No OffscreenCanvas');
 
     const labels = await paintLabels();
@@ -60,14 +64,20 @@ export async function mount(hero, giveUp, say) {
     // --- What the page tells the scene ---
     const readView = () => {
         const box = pin.getBoundingClientRect();
-        const art = drawing.getBoundingClientRect();
+        const art = still.getBoundingClientRect();
         return {
             width: pin.clientWidth,
             height: pin.clientHeight,
             pixelRatio: window.devicePixelRatio || 1,
-            // Where the drawing sits, so the 3D can start exactly on top of it.
+            // Where the still picture sits, so the 3D can start exactly on top of it.
             art: { left: art.left - box.left, top: art.top - box.top, width: art.width }
         };
+    };
+    // How far the line has to go to stand at the foot of the screen, which is
+    // where it ends up. On a tall phone it starts well above that.
+    const placeLine = () => {
+        const foot = pin.clientHeight - parseFloat(getComputedStyle(pin).paddingBottom);
+        pin.style.setProperty('--drop', `${Math.max(0, foot - line.offsetTop - line.offsetHeight)}px`);
     };
     const readScroll = () => {
         const range = hero.offsetHeight - pin.offsetHeight;
@@ -109,6 +119,7 @@ export async function mount(hero, giveUp, say) {
         run();
     });
     const resizer = new ResizeObserver(() => {
+        placeLine();
         send('view', readView());
         send('scroll', readScroll());
     });
@@ -132,10 +143,14 @@ export async function mount(hero, giveUp, say) {
         } else if (data.type === 'say') {
             say(data.key);
         } else if (data.type === 'ready') {
-            hero.classList.add('is-live');
-            send('scroll', readScroll());
-            watcher.observe(pin);
-            resizer.observe(pin);
+            // The first picture is drawn but may not have reached the screen, and
+            // taking the still one away before it does makes the keypad blink.
+            setTimeout(() => {
+                hero.classList.add('is-live');
+                send('scroll', readScroll());
+                watcher.observe(pin);
+                resizer.observe(pin);
+            }, SETTLE_MS);
             listen(window, 'scroll', () => onScreen && send('scroll', readScroll()));
             listen(document, 'visibilitychange', run);
         } else if (data.type === 'stop') {
