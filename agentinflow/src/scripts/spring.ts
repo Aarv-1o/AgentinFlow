@@ -27,3 +27,8 @@ export function spring(value: number, stiffness: number, damping: number) {
         }
     };
 }
+
+export const clamp = (v: number) => Math.min(1, Math.max(0, v));
+
+/** How far a value has got from one mark to another, 0 to 1. */
+export const between = (v: number, from: number, to: number) => clamp((v - from) / (to - from));
