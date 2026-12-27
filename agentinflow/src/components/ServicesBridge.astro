@@ -47,6 +47,9 @@ const services = [
     .bridge-section {
         padding: clamp(4rem, 12vh, 8rem) 1.5rem;
         background-color: var(--bg);
+        /* The glow is wider than the panel, and on a tablet wider than the
+           screen. Sideways only: above and below it is meant to spill. */
+        overflow-x: clip;
     }
 
     .bridge {
