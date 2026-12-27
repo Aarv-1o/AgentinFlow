@@ -504,16 +504,16 @@ const keys = keyRects.filter((_, i) => i !== RETURN_KEY).join('');
     // before the nav bar starts to cover it. At an ordinary pace the springs
     // trail these by about a tenth of the screen, so they are set early.
     const OPENS_FROM = 1.02;
-    const OPEN_BY = 0.74;
-    const PAGE_FROM = 0.7;
-    const PAGE_TO = 0.34;
+    const OPEN_BY = 0.68;
+    const PAGE_FROM = 0.66;
+    const PAGE_TO = 0.31;
 
     const clamp = (v: number) => Math.min(1, Math.max(0, v));
     const between = (v: number, from: number, to: number) => clamp((v - from) / (to - from));
 
     function mount(card: HTMLElement) {
         const scene = card.querySelector<HTMLElement>('.laptop-scene')!;
-        const open = spring(0, 150, 0.68);
+        const open = spring(0, 115, 0.7);
         const scrolled = spring(0, 320, 1);
         const turn = spring(0, 60, 0.8);
 
