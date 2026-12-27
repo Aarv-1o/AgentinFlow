@@ -2,71 +2,29 @@
 // The way a job runs, drawn as a branch.
 //
 // The trunk carries the work from us at the thick end to the client at the
-// tip, with each stage of the job hanging beneath it. The limbs growing off
-// the top are what we bring to it - the three services.
+// tip, with each stage of the job hanging off it. The limbs growing out of it
+// are what we bring to the job - the three services.
 //
-// Geometry is computed rather than hand-typed so the drawing survives a
-// change to either list: add a stage and it re-spaces itself.
+// There are two drawings, one across for a wide screen and one down for a
+// phone, and one set of words laid over whichever is showing. The words are
+// the content; the drawings are decoration.
 //
-// The trunk is a filled outline, not a stroke, because a stroke cannot
-// taper - and the taper is the whole reason it reads as a branch instead
-// of a pipe.
+// What is written here is the finished branch. The script takes it back to a
+// seed and grows it, so without the script, or with motion turned down, the
+// whole thing is simply there.
+import { limbOut, outline, tallBranch, wideBranch } from '../scripts/branch';
+
 const { steps, services } = Astro.props;
 
-const X0 = 70;
-const X1 = 1130;
-const SPAN = X1 - X0;
+const wide = wideBranch(steps.length, services.length);
+const tall = tallBranch(steps.length, services.length);
 
-// Centreline: a gentle rise left to right, plus a slow wave so the branch
-// is not a ruler. Everything that attaches to the trunk reads this, or the
-// joins would float off it.
-const yc = (x) => 255 - 0.045 * (x - X0) + Math.sin((x - X0) / 95) * 3.5;
-
-// Thick at the base, thin at the tip.
-const wAt = (x) => 16 - 12 * ((x - X0) / SPAN);
-
-// Sampled densely enough that the facets do not show at this scale.
-const SAMPLES = 44;
-const spine = [];
-for (let i = 0; i <= SAMPLES; i++) {
-    const x = X0 + (SPAN * i) / SAMPLES;
-    spine.push({ x, y: yc(x), w: wAt(x) });
-}
-const f = (n) => n.toFixed(1);
-const trunkPath =
-    spine.map((p, i) => `${i ? 'L' : 'M'}${f(p.x)},${f(p.y - p.w / 2)}`).join(' ') +
-    ' ' +
-    [...spine].reverse().map((p) => `L${f(p.x)},${f(p.y + p.w / 2)}`).join(' ') +
-    ' Z';
-
-// --- Stages, hanging below the trunk ---
-const STUB = 52;
-const stages = steps.map((s, i) => {
-    const x = X0 + (SPAN * (i + 1)) / (steps.length + 1);
-    const y = yc(x);
-    return { ...s, x, y, tipY: y + STUB };
-});
-
-// --- Limbs, growing above it ---
-// Fractions chosen to miss the stage positions above: a limb rising from
-// the same point a stub drops reads as a mistake rather than a node.
-const LIMB_AT = [0.2, 0.45, 0.72];
-const LIMB_DX = [-46, 22, 62];
-const LIMB_DY = [-108, -132, -112];
-
-const limbs = services.map((s, i) => {
-    const x = X0 + SPAN * (LIMB_AT[i % 3] ?? (i + 1) / (services.length + 1));
-    const y = yc(x);
-    const tipX = x + (LIMB_DX[i % 3] ?? 0);
-    const tipY = y + (LIMB_DY[i % 3] ?? -110);
-    const dx = tipX - x;
-    return {
-        title: s.title,
-        tipX,
-        tipY,
-        d: `M${f(x)},${f(y)} C${f(x + dx * 0.15)},${f(y - 42)} ${f(x + dx * 0.62)},${f(tipY + 44)} ${f(tipX)},${f(tipY)}`
-    };
-});
+// Where a label goes: a share of the drawing across, pixels down the tall one,
+// which is never scaled.
+const place = (w, t) =>
+    `--wx:${((w.x / wide.width) * 100).toFixed(2)}%;--wy:${((w.y / wide.height) * 100).toFixed(2)}%;` +
+    `--tx:${t.x.toFixed(1)}px;--ty:${t.y.toFixed(1)}px`;
+const line = ({ from, to }) => `M${from.x.toFixed(1)},${from.y.toFixed(1)}L${to.x.toFixed(1)},${to.y.toFixed(1)}`;
 ---
 
 <section class="flow">
@@ -79,67 +37,370 @@ const limbs = services.map((s, i) => {
             </p>
         </header>
 
-        {/* The drawing is decoration over content that already exists in the
-            list below - screen readers and narrow screens get the list. */}
-        <svg class="branch" viewBox="0 60 1200 330" role="img"
-            aria-label="A branching diagram of the stages of a project, from us to the client">
-            <defs>
-                <linearGradient id="barkFill" x1="0" y1="0" x2="1" y2="0">
-                    <stop offset="0%" stop-color="#4a4a4a" />
-                    <stop offset="100%" stop-color="#2c2c2c" />
-                </linearGradient>
-            </defs>
+        <div class="map">
+            {[wide, tall].map((b) => {
+                const start = b.trunk.at(0);
+                const end = b.trunk.at(1);
+                return (
+                    <svg class:list={['branch', b.name]} viewBox={`0 0 ${b.width} ${b.height}`}
+                        width={b.width} height={b.height} aria-hidden="true">
+                        <defs>
+                            <linearGradient id={`bark-${b.name}`} gradientUnits="userSpaceOnUse"
+                                x1={start.x} y1={start.y} x2={end.x} y2={end.y}>
+                                <stop offset="0" stop-color="#4f4c4d" />
+                                <stop offset="1" stop-color="#343233" />
+                            </linearGradient>
+                            {/* Moved along by the script, clear behind and lit in front. */}
+                            <linearGradient id={`trail-${b.name}`} class="trail-fill" gradientUnits="userSpaceOnUse">
+                                <stop offset="0" stop-color="#a32642" stop-opacity="0" />
+                                <stop offset="0.65" stop-color="#b42a49" stop-opacity="0.85" />
+                                <stop offset="0.9" stop-color="#f08aa0" />
+                                <stop offset="1" stop-color="#e0486a" stop-opacity="0" />
+                            </linearGradient>
+                            <radialGradient id={`glow-${b.name}`}>
+                                <stop offset="0" stop-color="#e0486a" stop-opacity="0.75" />
+                                <stop offset="0.35" stop-color="#b42a49" stop-opacity="0.3" />
+                                <stop offset="1" stop-color="#8e2039" stop-opacity="0" />
+                            </radialGradient>
+                        </defs>
 
-            <path class="trunk" d={trunkPath} fill="url(#barkFill)" />
+                        {b.limbs.map((l) => (
+                            <path class="wood limb" d={outline(l.wood, 0, 1, limbOut(1, l.at))} fill={`url(#bark-${b.name})`} />
+                        ))}
+                        {b.stages.map((s) => <path class="stub" d={line(s)} pathLength="1" />)}
+                        <path class="wood trunk" d={outline(b.trunk, 0, 1, 1)} fill={`url(#bark-${b.name})`} />
 
-            {/* Limbs: our services */}
-            {limbs.map((lb) => (
-                <g class="limb">
-                    {/* A 2px line is a miserable hover target - this invisible
-                        stroke widens it without widening the drawing. */}
-                    <path class="hit" d={lb.d} />
-                    <path class="twig" d={lb.d} />
-                    {/* Sits close to the tip now that no knot separates the
-                        two - the label is what the twig ends in. */}
-                    <text class="limb-label" x={lb.tipX} y={lb.tipY - 9}>{lb.title}</text>
-                </g>
-            ))}
+                        <g class="lit"><path /><path /></g>
 
-            {/* Stages: the run of the job */}
-            {stages.map((st) => (
-                <g class="stage">
-                    <rect class="hit-box" x={st.x - 66} y={st.y} width="132" height={STUB + 56} />
-                    <path class="stub" d={`M${f(st.x)},${f(st.y)} L${f(st.x)},${f(st.tipY)}`} />
-                    <text class="stage-title" x={st.x} y={st.tipY + 17}>{st.t}</text>
-                </g>
-            ))}
+                        {/* A thin line is a miserable thing to point at. */}
+                        {b.limbs.map((l) => (
+                            <path class="hit" d={`M${l.wood.at(0).x},${l.wood.at(0).y}L${l.tip.x},${l.tip.y}`} />
+                        ))}
 
-            {/* Ends */}
-            <g class="end">
-                <circle class="end-dot" cx={X0} cy={yc(X0)} r="9" />
-                <text class="end-label" x={X0} y={yc(X0) - 28}>Us</text>
-                <text class="end-sub" x={X0} y={yc(X0) - 12}>AgentinFlow</text>
-            </g>
-            <g class="end">
-                <circle class="end-dot" cx={X1} cy={yc(X1)} r="6" />
-                <text class="end-label" x={X1} y={yc(X1) - 30}>You</text>
-                <text class="end-sub" x={X1} y={yc(X1) - 14}>the client</text>
-            </g>
-        </svg>
+                        <circle class="dot" cx={start.x} cy={start.y} r="9" />
+                        <circle class="ring" cx={end.x} cy={end.y} r="7" />
+                        <circle class="dot last" cx={end.x} cy={end.y} r="7" />
 
-        {/* Same content, no drawing. Shown on narrow screens, where the
-            branch would shrink its labels to nothing. */}
-        <div class="flow-list">
-            <p class="flow-ends"><strong>Us</strong> <span aria-hidden="true">→</span> <strong>you</strong></p>
-            <ol>
-                {steps.map((s) => <li><strong>{s.t}</strong> {s.d}</li>)}
+                        <path class="trail" fill={`url(#trail-${b.name})`} />
+                        {['job', ...services].map(() => (
+                            <g class="spark" opacity="0">
+                                <circle r="26" fill={`url(#glow-${b.name})`} />
+                                <circle r="3.6" fill="#ffe6eb" />
+                            </g>
+                        ))}
+                    </svg>
+                );
+            })}
+
+            <p class="end us" style={place(wide.trunk.at(0), tall.trunk.at(0))}>
+                <strong>Us</strong> <span>AgentinFlow</span>
+            </p>
+            <ol class="stages">
+                {steps.map((s, i) => (
+                    <li style={place(wide.stages[i].to, tall.stages[i].to)}>
+                        <strong>{s.t}</strong> <span>{s.d}</span>
+                    </li>
+                ))}
             </ol>
-            <p class="flow-limbs">
-                Along the way: {services.map((s) => s.title).join(', ')}.
+            <ul class="services" aria-label="What we bring along the way">
+                {services.map((s, i) => (
+                    <li style={place(wide.limbs[i].tip, tall.limbs[i].tip)}>{s.title}</li>
+                ))}
+            </ul>
+            <p class="end you" style={place(wide.trunk.at(1), tall.trunk.at(1))}>
+                <strong>You</strong> <span>the client</span>
             </p>
         </div>
     </div>
 </section>
+
+<script>
+    import { limbOut, outline, tallBranch, wideBranch, type Point } from '../scripts/branch';
+    import { between, spring } from '../scripts/spring';
+
+    // The branch grows as you scroll to it, with a spark at its tip. That spark
+    // is the job: once the branch reaches You, more of them leave Us and run
+    // along it, and each service sends its own light down to join as one passes.
+
+    // Where the top of the wide drawing is on screen, 0 top to 1 bottom, when
+    // the branch starts and when it is fully grown.
+    const GROWS_FROM = 0.84;
+    const GROWN_BY = 0.4;
+    // The tall one is longer than a phone's screen, so its tip keeps to this
+    // line down the screen, just ahead of where you are reading.
+    const READING_LINE = 0.74;
+
+    // Seconds a job takes to run the length of it, and the wait between jobs.
+    const RUN = 5.4;
+    const REST = 1.3;
+    // A service's light sets off this long before the job gets to it.
+    const JOINS = 1;
+
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const narrow = window.matchMedia('(max-width: 900px)');
+    const map = document.querySelector<HTMLElement>('.map')!;
+    const words = {
+        stage: [...map.querySelectorAll<HTMLElement>('.stages li')],
+        limb: [...map.querySelectorAll<HTMLElement>('.services li')]
+    };
+    const you = map.querySelector<HTMLElement>('.you')!;
+
+    type Kind = keyof typeof words;
+
+    /** The parts of one of the two drawings. */
+    function drawing(branch: ReturnType<typeof wideBranch>) {
+        const svg = map.querySelector<SVGSVGElement>(`.${branch.name}`)!;
+        const all = <T extends SVGElement>(of: string) => [...svg.querySelectorAll<T>(of)];
+        const [trunk] = all<SVGPathElement>('.trunk');
+        const [trail] = all<SVGPathElement>('.trail');
+        const [fill] = all<SVGLinearGradientElement>('.trail-fill');
+        const [ring] = all<SVGCircleElement>('.ring');
+        const [last] = all<SVGCircleElement>('.last');
+        const [litTrunk, litLimb] = all<SVGPathElement>('.lit path');
+        const [job, ...helpers] = all<SVGGElement>('.spark');
+        const limbs = all<SVGPathElement>('.limb');
+        const stubs = all<SVGPathElement>('.stub');
+
+        const put = (spark: SVGGElement, { x, y }: Point, size: number, shown: number) => {
+            spark.setAttribute('opacity', shown.toFixed(3));
+            if (shown > 0) spark.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${size.toFixed(3)})`);
+        };
+
+        return {
+            branch,
+            svg,
+            stubs,
+            hits: all<SVGPathElement>('.hit'),
+            /** Draws it at some age, 0 a seed to 1 fully grown. */
+            grow(grown: number) {
+                trunk.setAttribute('d', outline(branch.trunk, 0, grown, grown));
+                branch.limbs.forEach((l, i) => {
+                    const out = limbOut(grown, l.at);
+                    limbs[i].setAttribute('d', outline(l.wood, 0, out, out));
+                    words.limb[i].classList.toggle('is-out', out > 0.8);
+                });
+                branch.stages.forEach((s, i) => {
+                    const out = grown > s.at + 0.012;
+                    stubs[i].classList.toggle('is-out', out);
+                    words.stage[i].classList.toggle('is-out', out);
+                });
+                last.classList.toggle('is-out', grown > 0.995);
+                you.classList.toggle('is-out', grown > 0.995);
+            },
+            /** The spark, and the light it leaves in the wood behind it. */
+            job(at: number, grown: number, size: number, shown: number) {
+                // Off the start of the wood at first, so the light keeps its length.
+                const tail = at - 0.15;
+                // A little past the spark, where it fades out.
+                const front = Math.min(1, at + 0.017);
+                const a = branch.trunk.at(tail);
+                const b = branch.trunk.at(front);
+                put(job, branch.trunk.at(at), size, shown);
+                trail.setAttribute('opacity', shown.toFixed(3));
+                if (!shown) return;
+                trail.setAttribute('d', outline(branch.trunk, Math.max(0, tail), Math.min(front, grown), grown));
+                for (const [name, value] of Object.entries({ x1: a.x, y1: a.y, x2: b.x, y2: b.y })) {
+                    fill.setAttribute(name, value.toFixed(1));
+                }
+            },
+            /** A service's light, on its way down from 0 the tip to 1 the trunk. */
+            helper(i: number, down: number, shown: number) {
+                const on = down > 0 && down < 1;
+                put(helpers[i], branch.limbs[i].wood.at(1 - down * down), 0.75, on ? shown * Math.min(1, down * 5, (1 - down) * 8) : 0);
+            },
+            /** Lights the way to a stage, or from a service through to You. */
+            light(kind: Kind, i: number, reach: number) {
+                if (kind === 'stage') {
+                    litTrunk.setAttribute('d', outline(branch.trunk, 0, branch.stages[i].at * reach, 1));
+                    litLimb.setAttribute('d', '');
+                    return;
+                }
+                const { at, wood } = branch.limbs[i];
+                litLimb.setAttribute('d', outline(wood, 1 - between(reach, 0, 0.3), 1, 1));
+                litTrunk.setAttribute('d', outline(branch.trunk, at, at + (1 - at) * between(reach, 0.25, 1), 1));
+            },
+            /** The job is delivered. */
+            deliver() {
+                ring.animate(
+                    [{ transform: 'scale(1)', opacity: 0.9 }, { transform: 'scale(4.6)', opacity: 0 }],
+                    { duration: 1100, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' }
+                );
+                last.animate(
+                    [{ transform: 'scale(1)' }, { transform: 'scale(1.5)', offset: 0.25 }, { transform: 'scale(1)' }],
+                    { duration: 650, easing: 'ease-out' }
+                );
+            }
+        };
+    }
+
+    const counts = [words.stage.length, words.limb.length] as const;
+    const across = drawing(wideBranch(...counts));
+    const down = drawing(tallBranch(...counts));
+    let now = narrow.matches ? down : across;
+
+    const size = spring(still ? 1 : 0, 90, 1);
+    const reach = spring(0, 38, 1);
+    let lit: { kind: Kind; i: number } | null = null;
+    /** What the spark is doing: leading the growth, or running along it. */
+    let running = false;
+    let shown = 0;
+    let clock = 0;
+    let drawn = 0;
+
+    const grown = () => Math.min(1, Math.max(0, size.value));
+
+    function look() {
+        const { top, height } = now.svg.getBoundingClientRect();
+        const { trunk } = now.branch;
+        const reached = now === across
+            ? between(top / window.innerHeight, GROWS_FROM, GROWN_BY)
+            : between(READING_LINE * window.innerHeight - top, trunk.at(0).y, height - trunk.at(0).y);
+        // It keeps what it has grown when you scroll back up a little, or the
+        // words would go while they were being read.
+        size.target = Math.max(size.target, reached);
+    }
+
+    /** The jobs that run along it once it is grown. */
+    function run(seconds: number) {
+        const { stages, limbs } = now.branch;
+        const before = clock;
+        clock += seconds;
+        const at = between(clock, 0, RUN);
+        // It picks up a little from everything that joins it.
+        const joined = limbs.reduce((sum, l) => sum + between(at, l.at, l.at + 0.03), 0);
+        const ends = Math.min(between(clock, 0, 0.35), 1 - between(clock, RUN, RUN + 0.3));
+        now.job(at, 1, 0.8 + joined * 0.16, shown * ends);
+        limbs.forEach((l, i) => now.helper(i, (clock - l.at * RUN) / JOINS + 1, shown));
+        stages.forEach((s, i) => {
+            const passing = at < 1 && at > s.at - 0.01 && at < s.at + 0.09;
+            now.stubs[i].classList.toggle('is-lit', passing);
+            words.stage[i].classList.toggle('is-passing', passing);
+        });
+        if (before < RUN && clock >= RUN) now.deliver();
+        if (clock > RUN + REST) clock = 0;
+    }
+
+    function stop() {
+        running = false;
+        now.branch.limbs.forEach((_, i) => now.helper(i, 0, 0));
+        now.stubs.forEach((s) => s.classList.remove('is-lit'));
+        words.stage.forEach((w) => w.classList.remove('is-passing'));
+    }
+
+    /** Moves everything on by some seconds; false once it is all at rest. */
+    function step(seconds: number) {
+        const steps = Math.max(1, Math.ceil(seconds / 0.008));
+        let moving = false;
+        for (let i = 0; i < steps; i++) {
+            moving = [size, reach].map((s) => s.step(seconds / steps)).some(Boolean);
+        }
+
+        const g = grown();
+        const before = drawn;
+        if (g !== drawn) now.grow(g);
+        drawn = g;
+        if (lit) now.light(lit.kind, lit.i, still ? 1 : Math.min(1, reach.value));
+        if (still) return false;
+
+        // The spark that grew it goes out at You, then the jobs begin.
+        const whole = g > 0.995;
+        if (whole && before <= 0.995) now.deliver();
+        const change = seconds / 0.3;
+        if (whole === running && g > 0.004) shown = Math.min(1, shown + change);
+        else shown = Math.max(0, shown - change);
+        if (whole && !running && !shown) {
+            running = true;
+            clock = -0.7;
+        }
+        if (running) run(seconds);
+        else now.job(g, g, 1.1, shown);
+        return moving || running || (shown > 0 && shown < 1);
+    }
+
+    /** Straight to one end, with no movement on the way. */
+    function place(end: number) {
+        stop();
+        size.jump(end);
+        size.target = end;
+        shown = 0;
+        // Not `step`, which would celebrate getting there.
+        drawn = grown();
+        now.grow(drawn);
+        now.job(drawn, drawn, 1, 0);
+    }
+
+    let onScreen = false;
+    let frame = 0;
+    let last = 0;
+
+    const draw = (time: number) => {
+        // A tab coming back after a minute should not play the minute.
+        const seconds = Math.min(0.064, Math.max(0, time - last) / 1000);
+        last = time;
+        if (!still) look();
+        frame = step(seconds) && onScreen ? requestAnimationFrame(draw) : 0;
+    };
+    const wake = () => {
+        if (frame || !onScreen) return;
+        last = performance.now();
+        frame = requestAnimationFrame(draw);
+    };
+
+    if (!still) {
+        // Back to a seed before it is first seen.
+        place(0);
+        map.classList.add('is-live');
+        window.addEventListener('scroll', wake, { passive: true });
+        window.addEventListener('resize', wake);
+    }
+
+    new IntersectionObserver(([entry]) => {
+        onScreen = entry.isIntersecting;
+        // Met from above it starts as a seed; from below, as from a link to
+        // the contact form, it is grown.
+        if (!still) place(entry.boundingClientRect.top < 0 ? 1 : 0);
+        wake();
+    }).observe(map);
+
+    narrow.addEventListener('change', () => {
+        const at = grown();
+        place(at);
+        unlight();
+        now = narrow.matches ? down : across;
+        place(at);
+        wake();
+    });
+
+    // --- Pointing at a stage or a service lights its part of the job ---
+
+    function unlight() {
+        if (!lit) return;
+        words[lit.kind][lit.i].classList.remove('is-lit');
+        map.classList.remove('has-lit');
+        lit = null;
+    }
+
+    function light(kind: Kind, i: number) {
+        unlight();
+        lit = { kind, i };
+        words[kind][i].classList.add('is-lit');
+        map.classList.add('has-lit');
+        reach.jump(0);
+        reach.target = 1;
+        wake();
+    }
+
+    const listen = (part: Element, kind: Kind, i: number) => {
+        part.addEventListener('pointerenter', (e) => {
+            // The path is only there to light once the branch is.
+            if ((e as PointerEvent).pointerType !== 'touch' && grown() > 0.995) light(kind, i);
+        });
+        part.addEventListener('pointerleave', unlight);
+    };
+    words.stage.forEach((word, i) => listen(word, 'stage', i));
+    words.limb.forEach((word, i) => listen(word, 'limb', i));
+    [across, down].forEach((d) => d.hits.forEach((hit, i) => listen(hit, 'limb', i)));
+</script>
 
 <style>
     .flow {
@@ -172,6 +433,13 @@ const limbs = services.map((s, i) => {
         color: var(--text-dim);
     }
 
+    .map {
+        position: relative;
+        /* What the stages say hangs below the drawing. A margin, since the
+           words are placed by their share of this box. */
+        margin-bottom: 7.5rem;
+    }
+
     .branch {
         display: block;
         width: 100%;
@@ -179,136 +447,266 @@ const limbs = services.map((s, i) => {
         overflow: visible;
     }
 
-    /* --- Lines --- */
-    .twig,
-    .stub {
-        fill: none;
-        stroke: #3d3d3d;
-        stroke-width: 2.5;
-        stroke-linecap: round;
-        transition: stroke 0.3s ease, filter 0.3s ease;
-    }
-
-    .stub {
-        stroke-width: 1.5;
-    }
-
-    .hit,
-    .hit-box {
-        fill: none;
-        stroke: transparent;
-        stroke-width: 26;
-    }
-
-    .hit-box {
-        fill: transparent;
-    }
-
-    /* --- Text --- */
-    .limb-label,
-    .stage-title,
-    .end-label,
-    .end-sub {
-        font-family: var(--font-body);
-        text-anchor: middle;
-        transition: fill 0.3s ease;
-    }
-
-    .limb-label {
-        font-size: 18px;
-        font-weight: 500;
-        fill: var(--text);
-    }
-
-    .stage-title {
-        font-family: var(--font-display);
-        font-size: 17px;
-        fill: var(--heading);
-    }
-
-    .end-label {
-        font-family: var(--font-display);
-        font-size: 20px;
-        fill: var(--accent);
-    }
-
-    .end-sub {
-        font-size: 12px;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
-        fill: var(--text-dim);
-    }
-
-    .end-dot {
-        fill: var(--accent);
-    }
-
-    /* --- Hover --- */
-    .limb:hover .twig,
-    .stage:hover .stub {
-        stroke: var(--accent);
-        filter: drop-shadow(0 0 6px rgba(var(--accent-rgb), 0.8));
-    }
-
-    .limb:hover .limb-label {
-        fill: var(--heading);
-    }
-
-    .stage:hover .stage-title {
-        fill: var(--accent);
-    }
-
-    /* --- Narrow screens --- */
-    /* No horizontal padding: the section's .container already supplies it,
-       and a second helping indents the list past everything around it. */
-    .flow-list {
+    .branch.tall {
         display: none;
     }
 
-    .flow-ends {
-        margin: 0 0 1.25rem;
-        font-family: var(--font-display);
-        color: var(--accent);
+    /* --- The drawing --- */
+    .stub {
+        fill: none;
+        stroke: #474445;
+        stroke-width: 1.5;
+        stroke-linecap: round;
+        stroke-dasharray: 1 1;
+        transition: stroke-dashoffset 0.5s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.5s ease;
     }
 
-    .flow-list ol {
+    .stub.is-lit {
+        stroke: var(--cta-hover);
+        transition-duration: 0.5s, 0.12s;
+    }
+
+    .hit {
+        fill: none;
+        stroke: transparent;
+        stroke-width: 30;
+        pointer-events: stroke;
+    }
+
+    .dot {
+        fill: var(--accent);
+    }
+
+    .ring {
+        fill: none;
+        stroke: var(--cta-hover);
+        stroke-width: 1.5;
+        opacity: 0;
+    }
+
+    .ring,
+    .last {
+        transform-box: fill-box;
+        transform-origin: center;
+    }
+
+    .last {
+        stroke: transparent;
+        stroke-width: 1.5;
+        transition: fill 0.25s ease, stroke 0.25s ease;
+    }
+
+    .trail,
+    .spark,
+    .lit {
+        pointer-events: none;
+    }
+
+    .lit {
+        fill: var(--cta-hover);
+        filter: drop-shadow(0 0 7px rgba(var(--accent-rgb), 0.9));
+        opacity: 0;
+        transition: opacity 0.35s ease;
+    }
+
+    .has-lit .lit {
+        opacity: 1;
+        transition-duration: 0.1s;
+    }
+
+    /* --- The words --- */
+    .stages,
+    .services {
         margin: 0;
-        padding-left: 1.2rem;
-        display: grid;
-        gap: 0.75rem;
-        color: var(--text-dim);
-        line-height: 1.6;
+        padding: 0;
+        list-style: none;
     }
 
-    .flow-list ol strong {
+    .end,
+    .stages li,
+    .services li {
+        position: absolute;
+        left: var(--wx);
+        top: var(--wy);
+        margin: 0;
+        text-align: center;
+        translate: -50% 0;
+        transition: opacity 0.45s ease, transform 0.6s cubic-bezier(0.22, 1, 0.36, 1), color 0.3s ease;
+    }
+
+    .stages strong,
+    .end strong {
+        display: block;
+        font-family: var(--font-display);
+        font-weight: 400;
         color: var(--heading);
-        font-weight: 600;
     }
 
-    .flow-limbs {
-        margin: 1.5rem 0 0;
-        font-size: 0.9rem;
+    .stages li {
+        width: 14.2%;
+        padding-top: 0.4rem;
+    }
+
+    /* Pointing at the line above counts too. */
+    .stages li::before {
+        content: '';
+        position: absolute;
+        inset: -2.75rem 0 100%;
+    }
+
+    .stages strong {
+        margin-bottom: 0.3rem;
+        font-size: 1rem;
+    }
+
+    .stages span {
+        display: block;
+        font-size: 0.8rem;
+        line-height: 1.5;
+        color: var(--text-dim);
+        transition: color 0.6s ease;
+    }
+
+    .stages .is-passing span,
+    .stages .is-lit span {
+        color: var(--text);
+        transition-duration: 0.15s;
+    }
+
+    .services li {
+        padding-bottom: 0.35rem;
+        translate: -50% -100%;
+        font-size: 1rem;
+        font-weight: 500;
+        white-space: nowrap;
+        color: var(--text);
+    }
+
+    .services .is-lit {
+        color: var(--heading);
+    }
+
+    .end {
+        padding-bottom: 0.85rem;
+        translate: -50% -100%;
+    }
+
+    .end strong {
+        font-size: 1.15rem;
+        line-height: 1.3;
+        transition: color 0.4s ease;
+    }
+
+    .end span {
+        display: block;
+        font-size: 0.68rem;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        white-space: nowrap;
         color: var(--text-dim);
     }
 
-    /* Below this the labels inside the viewBox scale down past readable, so
-       the drawing is dropped for the list rather than shrunk. */
+    .has-lit li:not(.is-lit) {
+        opacity: 0.4;
+    }
+
+    /* --- While it is growing --- */
+    .is-live .stub:not(.is-out) {
+        stroke-dashoffset: 1;
+        /* A round end shows as a dot even on a line of no length. */
+        stroke-linecap: butt;
+    }
+
+    .is-live li:not(.is-out) {
+        opacity: 0;
+        transform: translateY(0.6rem);
+    }
+
+    .is-live .services li:not(.is-out) {
+        transform: translateY(0.4rem) scale(0.96);
+    }
+
+    /* You are there from the start, waiting for it. */
+    .is-live .you:not(.is-out) strong {
+        color: var(--text-dim);
+    }
+
+    .is-live .last:not(.is-out) {
+        fill: var(--bg);
+        stroke: #5a5557;
+    }
+
+    /* --- Narrow screens: it runs down instead --- */
     @media (max-width: 900px) {
-        .branch {
+        .map {
+            max-width: 26rem;
+            margin: 0 auto;
+        }
+
+        .branch.wide {
             display: none;
         }
 
-        .flow-list {
+        /* Never scaled, so the words can be set against it in pixels. */
+        .branch.tall {
             display: block;
+            width: 160px;
+        }
+
+        .end,
+        .stages li,
+        .services li {
+            left: var(--tx);
+            top: var(--ty);
+        }
+
+        .stages li {
+            /* The first line of the words level with the line pointing at it. */
+            translate: 0.6rem -0.75rem;
+            width: calc(100% - var(--tx) - 0.6rem);
+            padding: 0;
+            text-align: left;
+        }
+
+        .stages li::before {
+            content: none;
+        }
+
+        .stages strong {
+            margin-bottom: 0.2rem;
+            font-size: 1.05rem;
+            line-height: 1.5rem;
+        }
+
+        .stages span {
+            font-size: 0.88rem;
+        }
+
+        .services li {
+            translate: -50% 0;
+            width: 5.8rem;
+            padding: 0.4rem 0 0;
+            font-size: 0.85rem;
+            line-height: 1.35;
+            white-space: normal;
+        }
+
+        .end {
+            translate: 1.4rem -50%;
+            padding: 0;
+            text-align: left;
         }
     }
 
     @media (prefers-reduced-motion: reduce) {
 
-        .twig,
         .stub,
-        .limb-label,
-        .stage-title {
+        .last,
+        .lit,
+        .end strong,
+        .stages li,
+        .stages span,
+        .services li {
             transition: none;
         }
     }

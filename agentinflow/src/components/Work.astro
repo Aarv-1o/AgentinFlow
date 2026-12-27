@@ -491,7 +491,7 @@ const keys = keyRects.filter((_, i) => i !== RETURN_KEY).join('');
 </style>
 
 <script>
-    import { spring } from '../scripts/spring';
+    import { between, spring } from '../scripts/spring';
 
     // The laptops open as you reach them, then the page on their screen scrolls
     // while you scroll this one. The pointer turns them.
@@ -507,9 +507,6 @@ const keys = keyRects.filter((_, i) => i !== RETURN_KEY).join('');
     const OPEN_BY = 0.68;
     const PAGE_FROM = 0.66;
     const PAGE_TO = 0.31;
-
-    const clamp = (v: number) => Math.min(1, Math.max(0, v));
-    const between = (v: number, from: number, to: number) => clamp((v - from) / (to - from));
 
     function mount(card: HTMLElement) {
         const scene = card.querySelector<HTMLElement>('.laptop-scene')!;
