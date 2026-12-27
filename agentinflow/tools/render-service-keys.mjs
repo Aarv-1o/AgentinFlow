@@ -2,9 +2,9 @@
 //
 //   node tools/render-service-keys.mjs
 //
-// They are the hero's keys: the shape, the studio and the label painting are
-// read out of the hero's own scripts, so the two cannot drift apart. Run it
-// again after changing any of those. Needs Google Chrome, see chrome.mjs.
+// They are the hero's keys: the shape, the studio and the label painting are the
+// ones the live 3D uses, so the two cannot drift apart. Run it again after
+// changing any of those. Needs Google Chrome, see chrome.mjs.
 //
 // A sheet is a grid of frames, COLUMNS wide:
 //   0 to TUMBLE - 1                  the key alone, turning as it falls
@@ -30,24 +30,20 @@ const KEYS = [
     { name: 'n8n', label: 'N8N', turn: -16 }
 ];
 
-const between = (text, from, to) => {
-    const a = text.indexOf(from);
-    const b = text.indexOf(to, a);
-    if (a < 0 || b < 0) throw new Error(`The hero's script changed: no "${a < 0 ? from : to}"`);
-    return text.slice(a, b);
-};
-const hero = readFileSync(join(ROOT, 'src/scripts/keypad3d.worker.js'), 'utf8').replace(/\r\n/g, '\n');
-const labels = readFileSync(join(ROOT, 'src/scripts/keypad3d.js'), 'utf8').replace(/\r\n/g, '\n');
-const trayHalf = 'TRAY = { half: 1.16';
-if (!hero.includes(trayHalf)) throw new Error("The hero's tray changed size");
-
 const scene = `
-${between(hero, 'import {', "} from 'three';").trimEnd()},
-    BackSide
+import {
+    AdditiveBlending, BackSide, CanvasTexture, Color, Group, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial,
+    PerspectiveCamera, PlaneGeometry, PointLight, Scene, SRGBColorSpace, Vector3
 } from 'three';
-${between(hero, 'const { clamp', '// --- Springs').replace(trayHalf, 'TRAY = { half: 0.555')}
-${between(labels, 'const LABEL_SIZE', 'async function paintLabels')}
+import {
+    CAP, DAYLIGHT, TRAVEL, TRAY, addSun, capGeometry, labelTexture, openRenderer, studio, trayGeometry
+} from '/scripts/key3d.js';
+import { labelFont, paintCap } from '/scripts/key3d.labels.js';
 
+const { degToRad, smoothstep } = MathUtils;
+const FOV = 20;
+const TRAY_HALF = 0.555;
+const ISO_AZIMUTH = 45;
 const FRAME = ${JSON.stringify(FRAME)};
 const UNITS_ACROSS = 1.86;
 
@@ -75,26 +71,15 @@ const footlight = () => {
 };
 
 window.render = async (name, label, turn) => {
-    await document.fonts.load('600 64px Inter', label);
+    await labelFont(label);
     const canvas = document.createElement('canvas');
-    const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, preserveDrawingBuffer: true });
+    const renderer = openRenderer(canvas);
     renderer.setPixelRatio(2);
     renderer.setSize(FRAME.w, FRAME.h, false);
-    renderer.toneMapping = NeutralToneMapping;
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = PCFShadowMap;
 
     const scene = new Scene();
     scene.environment = studio(renderer);
-    const sun = new DirectionalLight('#ffffff', 1);
-    sun.position.set(3.4, 6, -1.6);
-    sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
-    sun.shadow.radius = 5;
-    sun.shadow.normalBias = 0.02;
-    sun.shadow.bias = -0.0005;
-    Object.assign(sun.shadow.camera, { left: -1.4, right: 1.4, top: 1.4, bottom: -1.4, near: 1, far: 14 });
-    scene.add(sun);
+    const sun = addSun(scene, 1.4);
 
     // The hero's camera looks in from the corner, so a key turned by the same
     // 45 degrees faces it, with the light still falling as it does up there.
@@ -102,7 +87,7 @@ window.render = async (name, label, turn) => {
     board.rotation.y = degToRad(ISO_AZIMUTH + turn);
     scene.add(board);
 
-    const tray = new Mesh(trayGeometry(), new MeshStandardMaterial({ color: '#4b4b50', metalness: 0.7, roughness: 0.4 }));
+    const tray = new Mesh(trayGeometry(TRAY_HALF), new MeshStandardMaterial({ color: '#4b4b50', metalness: 0.7, roughness: 0.4 }));
     tray.castShadow = tray.receiveShadow = true;
     board.add(tray);
 
@@ -186,10 +171,10 @@ const page = `<!DOCTYPE html>
 <script type="module">${scene}</script>`;
 
 const server = createServer((request, response) => {
-    const file = request.url.match(/^\/three\/([\w.]+\.js)$/)?.[1];
+    const [, folder, file] = request.url.match(/^\/(three|scripts)\/([\w.]+\.js)$/) ?? [];
     if (file) {
         response.setHeader('content-type', 'text/javascript');
-        response.end(readFileSync(join(ROOT, 'node_modules/three/build', file)));
+        response.end(readFileSync(join(ROOT, folder === 'three' ? 'node_modules/three/build' : 'src/scripts', file)));
     } else {
         response.setHeader('content-type', 'text/html');
         response.end(request.url === '/' ? page : '');
