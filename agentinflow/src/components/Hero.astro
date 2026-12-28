@@ -120,11 +120,17 @@ const endings = ['websites and apps', 'AI agents', 'automations', 'what you ask'
 
         // A reload partway down the page starts partway through the camera move.
         // The still picture is of its start, so there it stays out of sight.
-        const range = hero.offsetHeight - window.innerHeight;
+        let range = Infinity;
         const markPlace = () => {
             if (!hero.classList.contains('is-live')) hero.classList.toggle('is-away', window.scrollY > range * 0.02);
         };
-        markPlace();
+        // Told the height once the browser has worked it out, still before
+        // anything is painted. Asking for it here would make the browser lay out
+        // the whole page on the spot.
+        new ResizeObserver(([entry]) => {
+            range = entry.contentRect.height - window.innerHeight;
+            markPlace();
+        }).observe(hero);
         window.addEventListener('scroll', markPlace, { passive: true });
 
         if (document.readyState === 'complete') whenIdle();

@@ -8,12 +8,12 @@ import '../../styles/global.css';
 // BaseLayout change, this page has to change with them:
 //   src/components/Contact.astro   the fields collected
 //   src/scripts/contact.js         where they are sent
-//   src/layouts/BaseLayout.astro   Google Fonts
+//   src/layouts/BaseLayout.astro   what every page loads: nothing from elsewhere
 const title = 'Privacy Policy – AgentinFlow';
 const description = 'What AgentinFlow collects when you contact us, who processes it, and how to have it deleted.';
 const canonical = 'https://www.agentinflow.com/privacy/';
 
-const UPDATED = '16 August 2026';
+const UPDATED = '28 December 2026';
 const EMAIL = 'aarvsinghchauhan@gmail.com';
 ---
 
@@ -74,9 +74,9 @@ const EMAIL = 'aarvsinghchauhan@gmail.com';
                 </li>
             </ul>
             <p>
-                Separately, this site loads its fonts from <strong>Google Fonts</strong>. That means
-                Google receives your IP address when a page loads, whether or not you ever use the
-                contact form.
+                Simply reading this site involves only Vercel. Our pages, fonts and images are all
+                served from the site itself, so opening a page does not send your IP address to
+                anyone else.
             </p>
             <p>
                 We do not sell your information, rent it, or share it with anyone beyond the
