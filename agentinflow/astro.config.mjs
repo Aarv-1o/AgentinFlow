@@ -3,6 +3,21 @@ import { defineConfig } from 'astro/config';
 
 import sitemap from '@astrojs/sitemap';
 
+import { GET as downloads } from './api/downloads.js';
+
+// Vercel serves api/ itself. This is the same function for `npm run dev`.
+const apiInDev = {
+  name: 'api-in-dev',
+  configureServer(server) {
+    server.middlewares.use('/api/downloads', async (_request, reply) => {
+      const answer = await downloads();
+      reply.statusCode = answer.status;
+      answer.headers.forEach((value, name) => reply.setHeader(name, value));
+      reply.end(await answer.text());
+    });
+  }
+};
+
 export default defineConfig({
   site: 'https://www.agentinflow.com',
 
@@ -12,6 +27,8 @@ export default defineConfig({
   build: {
       format: 'directory'
   },
+
+  vite: { plugins: [apiInDev] },
 
   // Emits /sitemap-index.xml plus /sitemap-0.xml, generated from the built
   // routes so it cannot drift the way the hand-written public/sitemap.xml
