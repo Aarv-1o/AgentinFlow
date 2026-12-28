@@ -1,6 +1,11 @@
 ---
 import Nav from '../components/Nav.astro';
 import Footer from '../components/Footer.astro';
+// Only @font-face rules, so unlike global.css its order does not matter.
+import '../styles/fonts.css';
+import domine from '../assets/fonts/domine-latin.woff2?url';
+import inter from '../assets/fonts/inter-latin.woff2?url';
+import spaceGrotesk from '../assets/fonts/space-grotesk-latin.woff2?url';
 
 // global.css is deliberately NOT imported here. Astro emitted the layout's
 // stylesheet AFTER the page's, which reversed the original cascade - page
@@ -85,24 +90,20 @@ const orgLd = {
 
     <script type="application/ld+json" set:html={JSON.stringify(orgLd)} />
 
-    <!-- The AF monogram. One 2000x2000 source for every slot: browsers and
-         iOS both downscale, and a single file cannot fall out of sync with
-         itself the way the old two-file pair did.
-         Absolute paths - the old site used ../img/ from the site root,
-         which resolved above the document root and 404'd. -->
-    <link rel="icon" href="/img/agentinflow-mark.png" type="image/png" />
-    <link rel="apple-touch-icon" href="/img/agentinflow-mark.png" />
+    <!-- The AF monogram, at the sizes these are drawn. The full 2000x2000
+         mark took longer to decode for a tab icon than the page took to
+         style. If the mark changes, remake both from it. -->
+    <link rel="icon" href="/img/icon-96.png" type="image/png" sizes="96x96" />
+    <link rel="apple-touch-icon" href="/img/icon-180.png" />
 
     <meta name="google-site-verification" content="ju9vQiPbb1cA_tEG0_ZDC5OvLYYloZi9xtFsKCrATUA" />
 
     <!-- Domine for headings and highlights, Inter for everything else,
-         Space Grotesk for the logotype alone. Only the weights actually
-         used are requested. -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-        href="https://fonts.googleapis.com/css2?family=Domine:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@700&display=swap"
-        rel="stylesheet" />
+         Space Grotesk for the logotype alone. Asked for here because the
+         browser would otherwise only find them once the CSS had arrived. -->
+    {[domine, inter, spaceGrotesk].map((font) => (
+        <link rel="preload" href={font} as="font" type="font/woff2" crossorigin />
+    ))}
 
     <slot name="head" />
 </head>
