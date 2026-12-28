@@ -24,6 +24,10 @@ const isActive = (href) => (href.replace(/\/+$/, '') || '/') === path;
 // index 0 and index 7.
 const WORD = 'AGENTINFLOW';
 const KEEP = new Set([0, 7]);
+// How wide each folding letter is in Space Grotesk Bold with the spacing below,
+// in em. Known here, so the mark can be folded in the first frame instead of
+// after a script has measured it. A new typeface needs new numbers.
+const WIDTH = { G: 0.642, E: 0.534, N: 0.65, T: 0.568, I: 0.244, L: 0.522, O: 0.656, W: 0.878 };
 const letters = [...WORD].map((ch, i) => ({ ch, keep: KEEP.has(i) }));
 ---
 
@@ -32,9 +36,18 @@ const letters = [...WORD].map((ch, i) => ({ ch, keep: KEEP.has(i) }));
         eleven separate spans may spell the word out letter by letter. */}
     <a class="wordmark" href="/" aria-label="AgentinFlow home">
         {letters.map((l) => (
-            <span class={l.keep ? 'ltr is-keep' : 'ltr is-fold'} aria-hidden="true">{l.ch}</span>
+            <span class={l.keep ? 'ltr is-keep' : 'ltr is-fold'} style={l.keep ? undefined : `--w:${WIDTH[l.ch]}em`} aria-hidden="true">{l.ch}</span>
         ))}
     </a>
+    {/* Before the first paint, or the full name would show and then fold. It
+        starts as the last page left it, and the script below takes it on. */}
+    <script is:inline>
+        (() => {
+            if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+            const left = window.navigation?.activation?.from?.getState()?.open;
+            document.currentScript.previousElementSibling.style.setProperty('--open', left ?? 0);
+        })();
+    </script>
 
     <ul class="nav-links">
         {links.map(({ href, label }) => (
@@ -58,6 +71,20 @@ const letters = [...WORD].map((ch, i) => ({ ch, keep: KEEP.has(i) }));
 </nav>
 
 <style>
+    /* Declared, so that it can be animated. */
+    @property --open {
+        syntax: '<number>';
+        inherits: true;
+        initial-value: 1;
+    }
+
+    /* global.css does this for the inner pages, but the home page goes without
+       it, and the bar has to be the same size on both to stay still between them. */
+    .site-nav,
+    .site-nav * {
+        box-sizing: border-box;
+    }
+
     .site-nav {
         position: fixed;
         top: 1.5rem;
@@ -103,10 +130,10 @@ const letters = [...WORD].map((ch, i) => ({ ch, keep: KEEP.has(i) }));
     }
 
     /* --- Wordmark --- */
-    /* --p is the unfold: 0 is AF, 1 is the full name. It defaults to 1, so
+    /* --open is the unfold: 0 is AF, 1 is the full name. It defaults to 1, so
        with no JS or with reduced motion the bar simply shows the name. */
     .wordmark {
-        --p: 1;
+        --open: 1;
         justify-self: start;
         display: flex;
         /* Same face as the hero mark. */
@@ -126,22 +153,15 @@ const letters = [...WORD].map((ch, i) => ({ ch, keep: KEEP.has(i) }));
     /* A and F: white while the name is open, wine once folded to AF. */
     .is-keep {
         color: var(--accent);
-        color: color-mix(in srgb, var(--heading) calc(var(--p) * 100%), var(--accent));
+        color: color-mix(in srgb, var(--heading) calc(var(--open) * 100%), var(--accent));
     }
 
-    /* The folding letters. Width comes from a measured natural width rather
-       than a guessed em value - per-letter guesses drift, and the drift
-       shows once nine of them accumulate. Until the measurement lands
-       is-ready is absent and the width stays auto, so the name shows in
-       full rather than collapsing to nothing. */
+    /* The folding letters. */
     .is-fold {
         overflow: hidden;
-        opacity: var(--p);
+        width: calc(var(--w) * var(--open));
+        opacity: var(--open);
         color: var(--heading);
-    }
-
-    .is-ready .is-fold {
-        width: calc(var(--w, 0px) * var(--p));
     }
 
     /* Has to target the letters: each one sets its own colour, so a rule on
@@ -304,10 +324,10 @@ const letters = [...WORD].map((ch, i) => ({ ch, keep: KEEP.has(i) }));
         /* The mark stays folded on a phone. Open, AGENTINFLOW is about
            165px; with three links and the CTA that overruns a 360px bar and
            pushes the whole page into a horizontal scroll. !important is
-           needed because the scroll handler writes --p as an inline style,
+           needed because the scroll handler writes --open as an inline style,
            and a stylesheet only outranks that when marked. */
         .wordmark {
-            --p: 0 !important;
+            --open: 0 !important;
         }
 
         .is-fold {
@@ -332,6 +352,22 @@ const letters = [...WORD].map((ch, i) => ({ ch, keep: KEEP.has(i) }));
         .nav-cta-icon {
             width: 2.35rem;
             height: 2.35rem;
+        }
+    }
+
+    /* The narrowest phones, where the bar would otherwise be too short for
+       everything on it and the CTA would hang off the end. */
+    @media (max-width: 359px) {
+        .site-nav {
+            gap: 0.25rem;
+        }
+
+        .nav-links {
+            gap: 0.1rem;
+        }
+
+        .nav-links a {
+            padding-inline: 0.3rem;
         }
     }
 
@@ -362,18 +398,6 @@ const letters = [...WORD].map((ch, i) => ({ ch, keep: KEEP.has(i) }));
     const mark = document.querySelector<HTMLElement>('.site-nav .wordmark');
 
     if (mark && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        const folds = Array.from(mark.querySelectorAll<HTMLElement>('.is-fold'));
-
-        // Natural widths must be read at full size, so the class that
-        // constrains them is dropped first.
-        const measure = () => {
-            mark.classList.remove('is-ready');
-            folds.forEach((el) => el.style.removeProperty('--w'));
-            const widths = folds.map((el) => el.getBoundingClientRect().width);
-            folds.forEach((el, i) => el.style.setProperty('--w', `${widths[i].toFixed(2)}px`));
-            mark.classList.add('is-ready');
-        };
-
         // Pixels of scroll the unfold takes. Short on purpose: it should be
         // finished well inside the first screen, not tracking the page.
         const RANGE = 200;
@@ -381,46 +405,37 @@ const letters = [...WORD].map((ch, i) => ({ ch, keep: KEEP.has(i) }));
         // AF at the top of the page, opening to the full name as you scroll
         // down and folding back to AF as you return. It tracks the scroll
         // position both ways rather than latching open.
-        const update = () => {
-            const p = Math.max(0, Math.min(1, window.scrollY / RANGE));
-            mark.style.setProperty('--p', p.toFixed(3));
-        };
+        const open = () => Math.max(0, Math.min(1, window.scrollY / RANGE));
+        const update = () => mark.style.setProperty('--open', open().toFixed(3));
 
         let queued = false;
-        const onScroll = () => {
+        window.addEventListener('scroll', () => {
             if (queued) return;
             queued = true;
             requestAnimationFrame(() => {
                 queued = false;
                 update();
             });
-        };
+        }, { passive: true });
 
-        const start = () => {
-            measure();
+        // From however the last page left it to how this one should have it.
+        // A transition, because a link to the form only jumps down to it a
+        // moment after this, and the mark has to change its mind smoothly.
+        const takeOver = (left = 0) => {
+            mark.style.setProperty('--open', String(left));
+            getComputedStyle(mark).getPropertyValue('--open');
+            mark.style.transition = '--open 0.6s cubic-bezier(0.65, 0, 0.35, 1)';
             update();
+            setTimeout(() => (mark.style.transition = ''), 800);
         };
+        const lastPage = () => (window.navigation?.activation?.from?.getState() as { open?: number })?.open;
+        takeOver(lastPage());
+        // Brought back by the back button just as it was, scripts and all.
+        window.addEventListener('pageshow', (e) => e.persisted && takeOver(lastPage()));
 
-        // Measuring before the webfont swaps in records the fallback's
-        // metrics, and every letter then sits at the wrong width.
-        if (document.fonts?.ready) {
-            document.fonts.ready.then(start);
-        } else {
-            start();
-        }
-
-        window.addEventListener('scroll', onScroll, { passive: true });
-        // Only a new width can change the letters. A phone also says it has
-        // resized every time its address bar slides away, and measuring lays
-        // out the whole page.
-        let width = window.innerWidth;
-        window.addEventListener('resize', () => {
-            if (window.innerWidth === width) return;
-            width = window.innerWidth;
-            // Before the first measure there is nothing to put right.
-            if (!mark.classList.contains('is-ready')) return;
-            measure();
-            update();
+        // For the next page, which picks the mark up from here.
+        window.navigation?.addEventListener('navigate', (e) => {
+            if (!e.hashChange) window.navigation!.updateCurrentEntry({ state: { open: open() } });
         });
     }
 </script>

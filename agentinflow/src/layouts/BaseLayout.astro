@@ -1,6 +1,7 @@
 ---
 import Nav from '../components/Nav.astro';
 import Footer from '../components/Footer.astro';
+import PageTurn from '../components/PageTurn.astro';
 // Only @font-face rules, so unlike global.css its order does not matter.
 import '../styles/fonts.css';
 import domine from '../assets/fonts/domine-latin.woff2?url';
@@ -105,6 +106,7 @@ const orgLd = {
         <link rel="preload" href={font} as="font" type="font/woff2" crossorigin />
     ))}
 
+    <PageTurn />
     <slot name="head" />
 </head>
 

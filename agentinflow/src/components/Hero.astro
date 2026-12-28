@@ -133,8 +133,12 @@ const endings = ['websites and apps', 'AI agents', 'automations', 'what you ask'
         }).observe(hero);
         window.addEventListener('scroll', markPlace, { passive: true });
 
-        if (document.readyState === 'complete') whenIdle();
-        else window.addEventListener('load', whenIdle, { once: true });
+        const loaded = new Promise((resolve) => {
+            if (document.readyState === 'complete') resolve(null);
+            else window.addEventListener('load', resolve, { once: true });
+        });
+        // Not while the page is still sliding in: starting the 3D is heavy.
+        Promise.all([loaded, window.arrived]).then(whenIdle);
     }
 </script>
 
