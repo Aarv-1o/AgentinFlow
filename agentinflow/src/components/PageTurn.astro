@@ -1,0 +1,146 @@
+---
+// Moving between pages: the next page slides over this one behind a lit edge,
+// while the nav stays where it is. Goes in the <head>.
+//
+// These are still ordinary page loads. The browser holds a picture of the old
+// page until the new one is ready, then runs the styles below on the two. One
+// that cannot (Firefox, older Safari), or a visitor who asked for less motion,
+// gets a plain page load.
+//
+// The direction follows the menu: a page further right in it comes from the
+// right, one further left from the left, and the back button undoes either.
+//
+// window.arrived is settled once the page is in place, which is at once when
+// nothing moved. Heavy or showy starts wait for it.
+const ORDER = ['/', '/service/', '/aboutus/', '/privacy/'];
+---
+
+{/* Inline, because both events come before any other script has run. */}
+<script is:inline define:vars={{ ORDER }}>
+    (() => {
+        const root = document.documentElement;
+        const place = (entry) => ORDER.indexOf(new URL(entry.url).pathname);
+
+        let arrive;
+        window.arrived = new Promise((resolve) => (arrive = resolve));
+        if (!('onpagereveal' in window)) arrive();
+
+        // Leaving. The two pages need different names, or the browser would
+        // treat them as one thing that changes and tie their movement together.
+        window.addEventListener('pageswap', (e) => {
+            if (e.viewTransition) root.style.viewTransitionName = 'page-out';
+        });
+
+        // Arriving, which includes being brought back just as it was left.
+        window.addEventListener('pagereveal', (e) => {
+            root.style.viewTransitionName = '';
+            if (!e.viewTransition) return arrive();
+            e.viewTransition.finished.then(arrive, arrive);
+            // Rejects when skipped, here or by the browser, which is no error.
+            e.viewTransition.ready.catch(() => {});
+
+            const { from, entry } = window.navigation?.activation ?? {};
+            const way = from?.url && entry?.url ? Math.sign(place(entry) - place(from)) : 1;
+            // The page you are already on has nowhere to come from.
+            if (!way) return e.viewTransition.skipTransition();
+
+            root.style.viewTransitionName = 'page-in';
+            root.style.setProperty('--way', way);
+        });
+    })();
+</script>
+
+{/* The page's HTML is fetched once a link is pointed at or touched, so that it
+    is usually here by the click. */}
+<script is:inline type="speculationrules" set:html={JSON.stringify({
+    prefetch: [{ where: { href_matches: '/*' }, eagerness: 'moderate' }]
+})} />
+
+<style is:global>
+    @media (prefers-reduced-motion: no-preference) {
+        @view-transition {
+            navigation: auto;
+        }
+    }
+
+    .site-nav {
+        view-transition-name: site-nav;
+    }
+
+    .site-nav .wordmark {
+        view-transition-name: wordmark;
+    }
+
+    ::view-transition {
+        --turn: 0.75s cubic-bezier(0.6, 0, 0.12, 1) both;
+        background-color: var(--bg);
+    }
+
+    /* The new page is a window that slides across with the page inside it
+       sliding back nearly as fast, so the page is uncovered more than it is
+       pushed in. Only transforms: they keep running smoothly while the new page
+       is still busy starting up. */
+    ::view-transition-group(page-in) {
+        overflow: clip;
+        box-shadow:
+            calc(var(--way) * -2px) 0 0 var(--cta-hover),
+            calc(var(--way) * -14px) 0 50px rgba(var(--accent-rgb), 0.75);
+        animation: page-window var(--turn);
+    }
+
+    ::view-transition-new(page-in) {
+        mix-blend-mode: normal;
+        animation: page-in var(--turn);
+    }
+
+    ::view-transition-old(page-out) {
+        mix-blend-mode: normal;
+        animation: page-out var(--turn);
+    }
+
+    /* Above both pages, and still frosting whatever slides under it. Its two
+       pictures only differ in which link is lit. */
+    ::view-transition-group(site-nav) {
+        z-index: 1;
+        border-radius: 9999px;
+    }
+
+    ::view-transition-old(site-nav),
+    ::view-transition-new(site-nav) {
+        animation-duration: 0.3s;
+    }
+
+    /* The new page's mark starts as the old one looked and folds from there
+       (see Nav.astro), so only it is shown. */
+    ::view-transition-group(wordmark) {
+        z-index: 2;
+        animation: none;
+    }
+
+    ::view-transition-old(wordmark) {
+        display: none;
+    }
+
+    ::view-transition-new(wordmark) {
+        animation: none;
+    }
+
+    @keyframes page-window {
+        from {
+            transform: translateX(calc(var(--way) * 100%));
+        }
+    }
+
+    @keyframes page-in {
+        from {
+            transform: translateX(calc(var(--way) * -76%));
+        }
+    }
+
+    @keyframes page-out {
+        to {
+            transform: translateX(calc(var(--way) * -24%));
+            opacity: 0.35;
+        }
+    }
+</style>

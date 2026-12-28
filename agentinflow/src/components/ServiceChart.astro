@@ -163,7 +163,7 @@ const WEEK = Array.from({ length: 20 }, (_, i) => ({
         const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
         // A moment to take in the page first, when it opens on this.
-        const powered = Promise.all([seen(trunk), wait(450)]).then(() => {
+        const powered = Promise.all([seen(trunk), window.arrived.then(() => wait(450))]).then(() => {
             chart.classList.add('is-powered');
             return feed(trunk);
         });
