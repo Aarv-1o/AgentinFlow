@@ -13,6 +13,8 @@
 // to keep correct rather than four. That also retires the old footer's
 // 95845 98779 WhatsApp number, the one spot on the site that disagreed with
 // Contact.astro and contact.js.
+import KeyedWord from './KeyedWord.astro';
+
 const year = new Date().getFullYear();
 
 const FORM_HREF = '/service/#contact';
@@ -71,6 +73,8 @@ const social = [
             </ul>
         </div>
     </div>
+
+    <div class="sf-word"><KeyedWord /></div>
 
     <div class="sf-bottom">
         <p>&copy; {year} AgentinFlow. All rights reserved.</p>
@@ -167,10 +171,15 @@ const social = [
         color: var(--accent);
     }
 
+    .sf-word {
+        max-width: 1080px;
+        margin: clamp(3rem, 9vh, 5.5rem) auto 0;
+    }
+
     /* --- Bottom bar --- */
     .sf-bottom {
         max-width: 1080px;
-        margin: clamp(2.5rem, 7vh, 4rem) auto 0;
+        margin: clamp(1.75rem, 5vh, 3rem) auto 0;
         padding-top: 1.5rem;
         border-top: 1px solid var(--border);
         display: flex;

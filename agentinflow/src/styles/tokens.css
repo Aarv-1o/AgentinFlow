@@ -84,6 +84,8 @@ html {
 }
 
 body {
+    /* Here as well as in global.css, which the home page goes without. */
+    margin: 0;
     font-family: var(--font-body);
     background-color: var(--bg);
     color: var(--text);
