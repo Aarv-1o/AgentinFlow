@@ -1,0 +1,234 @@
+---
+// The name across the foot of every page, each letter a key. It types itself
+// when it is first reached. After that a letter goes down under the pointer or
+// a finger, or when that letter is pressed on a real keyboard.
+//
+// Decoration, like the other keys on the site: the footer says the name in
+// words as well, so none of this is read out or can be tabbed to.
+const WORD = 'AGENTINFLOW';
+// A and F are the mark, and in its colour.
+const MARK = new Set([0, 7]);
+---
+
+<div class="word" aria-hidden="true">
+    {[...WORD].map((letter, i) => (
+        <span class:list={['key', { 'is-mark': MARK.has(i) }]} data-letter={letter}><i data-letter={letter}></i></span>
+    ))}
+</div>
+
+<style>
+    /* --press   0 up, 1 down and lit
+       --lit     0 not typed yet, 1 typed
+       As they stand here the letters are up and typed, which is what shows
+       without the script. */
+    .key {
+        --press: 0;
+        --lit: 1;
+        --face: #f3f0f0;
+        --face-low: #cbc5c6;
+        --side: #857c7e;
+        --side-low: #575052;
+        /* How far a letter stands up, and how far it does right now. */
+        --rise: 0.1em;
+        --up: calc(var(--rise) * (1 - var(--press) * 0.86));
+        position: relative;
+        padding-bottom: var(--rise);
+    }
+
+    .is-mark {
+        --face: #b02a4a;
+        --face-low: #861d36;
+        --side: #6a162c;
+        --side-low: #450e1c;
+    }
+
+    .word {
+        container-type: inline-size;
+        display: flex;
+        justify-content: space-between;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-tap-highlight-color: transparent;
+        cursor: pointer;
+        /* A finger moving sideways plays the letters, one moving up or down
+           still scrolls the page. */
+        touch-action: pan-y;
+    }
+
+    /* The letters are 6.69em wide together. The rest is the space between. */
+    .key {
+        font-family: var(--font-wordmark);
+        font-size: 14.3cqw;
+        font-weight: 700;
+        line-height: 0.86;
+    }
+
+    /* Four copies of a letter, back to front: the light it throws, the hole it
+       goes down into, its sides and its face. */
+    .key::before,
+    .key::after,
+    .key i::before,
+    .key i::after {
+        content: attr(data-letter);
+        display: block;
+        font-style: normal;
+    }
+
+    .key::before,
+    .key i::before,
+    .key i::after {
+        position: absolute;
+        inset: 0 auto auto 0;
+    }
+
+    .key::before {
+        color: var(--accent);
+        text-shadow: 0 0 0.16em #d1385c, 0 0 0.45em var(--accent);
+        transform: translateY(var(--rise));
+        opacity: var(--press);
+    }
+
+    .key::after {
+        position: relative;
+        z-index: 1;
+        color: #050505;
+        text-shadow: 0 0.012em 0 rgba(255, 255, 255, 0.13);
+        transform: translateY(var(--rise));
+    }
+
+    .key i {
+        position: absolute;
+        z-index: 2;
+        inset: 0;
+    }
+
+    /* The sides are the letter again and again, from under the face down to the
+       hole. The first shadow is painted on top, so they are listed downwards. */
+    .key i::before {
+        --s: color-mix(in srgb, color-mix(in srgb, #c23456 calc(var(--press) * 70%), var(--side)) calc(var(--lit) * 100%), #1d1b1c);
+        --s-low: color-mix(in srgb, color-mix(in srgb, #d8405f calc(var(--press) * 80%), var(--side-low)) calc(var(--lit) * 100%), #131212);
+        color: var(--s);
+        transform: translateY(calc(var(--rise) - var(--up)));
+        text-shadow:
+            0 calc(var(--up) * 0.14) 0 var(--s),
+            0 calc(var(--up) * 0.28) 0 color-mix(in srgb, var(--s) 84%, var(--s-low)),
+            0 calc(var(--up) * 0.42) 0 color-mix(in srgb, var(--s) 67%, var(--s-low)),
+            0 calc(var(--up) * 0.57) 0 color-mix(in srgb, var(--s) 50%, var(--s-low)),
+            0 calc(var(--up) * 0.71) 0 color-mix(in srgb, var(--s) 34%, var(--s-low)),
+            0 calc(var(--up) * 0.85) 0 color-mix(in srgb, var(--s) 17%, var(--s-low)),
+            0 var(--up) 0 var(--s-low);
+    }
+
+    .key i::after {
+        color: transparent;
+        background: linear-gradient(
+            color-mix(in srgb, var(--face) calc(var(--lit) * 100%), #333031) 15%,
+            color-mix(in srgb, var(--face-low) calc(var(--lit) * 100%), #272425) 85%
+        );
+        background-clip: text;
+        -webkit-background-clip: text;
+        transform: translateY(calc(var(--rise) - var(--up)));
+    }
+</style>
+
+<script>
+    import { clamp, spring } from '../scripts/spring';
+
+    /** How far down the pointer alone takes a letter. */
+    const HOVER = 0.6;
+    /** Between one letter and the next as the word types itself. */
+    const TYPE_MS = 75;
+
+    const word = document.querySelector<HTMLElement>('.word');
+
+    if (word && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const keys = [...word.querySelectorAll<HTMLElement>('.key')].map((el) => {
+            const press = spring(0, 900, 0.5);
+            let held = 0;
+            let striking = false;
+            return {
+                el,
+                letter: el.dataset.letter!,
+                /** Kept down this far until told otherwise. */
+                hold(depth: number) {
+                    held = depth;
+                    wake();
+                },
+                /** All the way down once, however short the tap. */
+                strike() {
+                    striking = true;
+                    el.style.removeProperty('--lit');
+                    wake();
+                },
+                step(seconds: number) {
+                    press.target = striking ? 1 : held;
+                    const moving = press.step(seconds);
+                    if (press.value > 0.95) striking = false;
+                    return moving || striking;
+                },
+                draw() {
+                    el.style.setProperty('--press', clamp(press.value).toFixed(3));
+                }
+            };
+        });
+        type Key = (typeof keys)[number];
+
+        let frame = 0;
+        let last = 0;
+        const tick = (now: number) => {
+            const seconds = Math.min(0.064, Math.max(0, now - last) / 1000);
+            last = now;
+            let moving = false;
+            // Small steps, as a spring this stiff would fly apart in big ones.
+            const steps = Math.max(1, Math.ceil(seconds / 0.008));
+            for (let i = 0; i < steps; i++) moving = keys.map((k) => k.step(seconds / steps)).some(Boolean);
+            keys.forEach((k) => k.draw());
+            frame = moving ? requestAnimationFrame(tick) : 0;
+        };
+        function wake() {
+            if (frame) return;
+            last = performance.now();
+            frame = requestAnimationFrame(tick);
+        }
+
+        // --- Pointer. A finger stays tied to the letter it came down on, so
+        // which one it is over now is looked up.
+        let under: Key | undefined;
+        const over = (e: PointerEvent) => {
+            const el = document.elementFromPoint(e.clientX, e.clientY)?.closest('.key');
+            return keys.find((k) => k.el === el);
+        };
+        const point = (key: Key | undefined, depth: number) => {
+            if (under !== key) under?.hold(0);
+            under = key;
+            key?.hold(depth);
+        };
+        word.addEventListener('pointerdown', (e) => {
+            point(over(e), 1);
+            under?.strike();
+        });
+        word.addEventListener('pointermove', (e) => point(over(e), e.buttons ? 1 : HOVER));
+        word.addEventListener('pointerup', (e) => point(over(e), e.pointerType === 'mouse' ? HOVER : 0));
+        for (const gone of ['pointerleave', 'pointercancel'] as const) word.addEventListener(gone, () => point(undefined, 0));
+
+        // --- Typing itself, once, when most of it can be seen. If it already
+        // could be when the page opened, it is left as it is.
+        let seen = false;
+        let first = true;
+        new IntersectionObserver(([entry]) => {
+            seen = entry.isIntersecting;
+            if (first && !seen) for (const k of keys) k.el.style.setProperty('--lit', '0');
+            if (!first && seen && keys[0].el.style.getPropertyValue('--lit')) {
+                keys.forEach((k, i) => setTimeout(() => k.strike(), 150 + i * TYPE_MS));
+            }
+            first = false;
+        }, { threshold: 0.7 }).observe(word);
+
+        // --- A real keyboard, unless it is being used for something.
+        window.addEventListener('keydown', (e) => {
+            if (!seen || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+            if ((e.target as HTMLElement).closest?.('input, textarea, select, [contenteditable]')) return;
+            for (const k of keys) if (k.letter === e.key.toUpperCase()) k.strike();
+        });
+    }
+</script>

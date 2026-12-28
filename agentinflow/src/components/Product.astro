@@ -256,14 +256,13 @@ const products = [
        come from the browser. The script only moves it and marks the active
        card. */
     .carousel {
-        /* 4rem is the page gutter on both sides: the section's 1.5rem plus
-           the 8px default margin on body. Keeps the card on the same column
-           as the heading. */
-        --card: min(880px, 100cqw - 4rem);
+        /* 3rem is the section's gutter, 1.5rem on both sides. Keeps the card
+           on the same column as the heading. */
+        --card: min(880px, 100cqw - 3rem);
         container-type: inline-size;
-        /* Cancels both, so the track runs to the true edges of the screen.
+        /* Cancels it, so the track runs to the true edges of the screen.
            Not 50vw, which counts the scrollbar and lets the page slide. */
-        margin-inline: calc(-1.5rem - 8px);
+        margin-inline: -1.5rem;
     }
 
     .product-list {
