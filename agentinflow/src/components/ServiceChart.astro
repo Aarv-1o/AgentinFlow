@@ -1,21 +1,44 @@
 ---
-// The three services drawn as an org chart: one root, a trunk, a bus, and
-// three branches.
+// The three services drawn as an org chart: one root, a trunk, and a wire to
+// each of three branches.
+//
+// It powers up the first time it is seen: a spark leaves the badge, runs down
+// the trunk and splits along the wires, and each card comes on as the spark
+// reaches it. What is written here is the chart with everything on, so without
+// the script, or with motion turned down, that is what there is.
 //
 // The connectors are CSS, not an SVG overlay - a drawn overlay has to be
 // re-measured whenever a card reflows, and these lines only ever need to
-// find the centre of a grid column.
-//
-// The horizontal bus has to stop at the centre of the first and last cards,
-// not at the edge of the row. With three equal columns and gap g, a column
-// is (W - 2g)/3 wide, so half a column is W/6 - g/3 - which is exactly the
-// inset used below. That is why the gap is a custom property: the grid and
-// the bus have to read the same number or the line misses the stems.
+// find the centre of a grid column. Each card carries its own wire: from the
+// foot of the trunk, along to its column, then down. A column and the gap
+// beside it is as far as that ever is, which is why the gap is a custom
+// property: the grid and the wires have to read the same number.
 const { services } = Astro.props;
+
+const MIDDLE = (services.length - 1) / 2;
+// The working week, as cells of two hours: five days of four.
+const WEEK = Array.from({ length: 20 }, (_, i) => ({
+    x: 1 + (i % 5) * 9.5,
+    y: 5 + Math.floor(i / 5) * 9.8,
+    width: 8,
+    height: 8,
+    rx: 1.5
+}));
 ---
 
 <section class="chart-section">
     <div class="chart" style="--g: clamp(1rem, 3vw, 2rem)">
+        {/* Before the first paint, or the finished chart would show and then
+            go. If the script below never comes, it is given back. */}
+        <script is:inline>
+            (() => {
+                const chart = document.currentScript.parentElement;
+                if (matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) return;
+                chart.classList.add('is-off');
+                setTimeout(() => chart.dataset.ready || chart.classList.remove('is-off'), 5000);
+            })();
+        </script>
+
         <div class="chart-root">
             <div class="node is-root">
                 <span class="badge" aria-hidden="true">AF</span>
@@ -24,11 +47,12 @@ const { services } = Astro.props;
             </div>
         </div>
 
-        <div class="trunk" aria-hidden="true"></div>
+        <div class="trunk" aria-hidden="true"><i class="spark"></i></div>
 
         <ol class="branches">
-            {services.map((s) => (
-                <li class="branch">
+            {services.map((s, i) => (
+                <li class:list={['branch', { 'is-left': i < MIDDLE, 'is-right': i > MIDDLE }]}>
+                    <span class="wire" aria-hidden="true"><i class="along"></i><i class="down"></i><i class="spark"></i></span>
                     <article class="node">
                         {/* No numbered badge here: three services are not a
                             sequence, and numbering them implied one came
@@ -41,7 +65,7 @@ const { services } = Astro.props;
                                 <li>
                                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                                         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                        <polyline points="20 6 9 17 4 12" />
+                                        <polyline points="4 12 9 17 20 6" pathLength="1" />
                                     </svg>
                                     <span>{b}</span>
                                 </li>
@@ -49,8 +73,33 @@ const { services } = Astro.props;
                         </ul>
 
                         <div class="metric">
-                            <span class="metric-value">{s.metric}</span>
-                            <span class="metric-label">{s.metricLabel}</span>
+                            <div>
+                                <span class="metric-value">{s.metric}</span>
+                                <span class="metric-label">{s.metricLabel}</span>
+                            </div>
+                            {/* What the number means. --n is how much of it has
+                                been counted, 0 to 1. */}
+                            {s.shows === 'score' && (
+                                <svg class="shows" viewBox="0 0 48 48" aria-hidden="true">
+                                    <circle class="rest" cx="24" cy="24" r="20" />
+                                    <circle class="score" cx="24" cy="24" r="20" pathLength="100" />
+                                </svg>
+                            )}
+                            {s.shows === 'cost' && (
+                                <svg class="shows" viewBox="0 0 48 48" aria-hidden="true">
+                                    <rect class="was" x="4" y="4" width="16" height="40" rx="3" />
+                                    <rect class="was" x="28" y="4" width="16" height="40" rx="3" />
+                                    <rect class="cost" x="28" y="4" width="16" height="40" rx="3" />
+                                </svg>
+                            )}
+                            {s.shows === 'hours' && (
+                                <svg class="shows" viewBox="0 0 48 48" aria-hidden="true">
+                                    {WEEK.map((cell) => <rect class="hour" {...cell} />)}
+                                    {WEEK.slice(0, WEEK.length / 2).map((cell, n) => (
+                                        <rect class="hour is-back" {...cell} style={`--i: ${n}`} />
+                                    ))}
+                                </svg>
+                            )}
                         </div>
                     </article>
                 </li>
@@ -58,6 +107,94 @@ const { services } = Astro.props;
         </ol>
     </div>
 </section>
+
+<script>
+    import { spring } from '../scripts/spring';
+
+    const chart = document.querySelector<HTMLElement>('.chart.is-off');
+
+    if (chart) {
+        chart.dataset.ready = 'true';
+        const trunk = chart.querySelector<HTMLElement>('.trunk')!;
+        const cards = [...chart.querySelectorAll<HTMLElement>('.branch')];
+
+        /** Done once some of it is in view, or it has been scrolled past. */
+        const seen = (el: Element, rootMargin = '0px 0px -12% 0px') =>
+            new Promise<void>((resolve) => {
+                const watcher = new IntersectionObserver(([entry]) => {
+                    if (!entry.isIntersecting && entry.boundingClientRect.top > 0) return;
+                    watcher.disconnect();
+                    resolve();
+                }, { rootMargin });
+                watcher.observe(el);
+            });
+        const passed = (el: Element) => el.getBoundingClientRect().bottom < 0;
+
+        /** Sends the spark down a line. Done when it gets to the end. */
+        const feed = (el: HTMLElement) =>
+            new Promise<void>((resolve) => {
+                if (passed(el)) return resolve();
+                const spark = el.querySelector('.spark')!;
+                spark.addEventListener('animationend', () => resolve(), { once: true });
+                el.classList.add('is-fed');
+            });
+
+        /** Takes a card's number, and its picture, back to nothing. Returns what counts them up. */
+        function reset(card: HTMLElement) {
+            const metric = card.querySelector<HTMLElement>('.metric')!;
+            const value = metric.querySelector<HTMLElement>('.metric-value')!;
+            const whole = value.textContent!;
+            const most = parseInt(whole);
+            // A screen reader is told the number itself throughout.
+            const said = Object.assign(document.createElement('span'), { className: 'said', textContent: whole });
+            const shown = document.createElement('span');
+            shown.ariaHidden = 'true';
+            value.replaceChildren(said, shown);
+
+            const show = (n: number) => {
+                metric.style.setProperty('--n', n.toFixed(4));
+                shown.textContent = whole.replace(/\d+/, String(Math.round(most * n)));
+            };
+            show(0);
+
+            return () => {
+                const counted = spring(0, 11, 1);
+                counted.target = 1;
+                let last = performance.now();
+                const draw = (now: number) => {
+                    const steps = 8;
+                    const seconds = Math.min(0.064, Math.max(0, now - last) / 1000);
+                    last = now;
+                    for (let i = 0; i < steps; i++) counted.step(seconds / steps);
+                    // The last hair of it takes the spring as long as all the rest.
+                    const n = Math.min(1, counted.value / 0.985);
+                    show(n);
+                    if (n < 1) requestAnimationFrame(draw);
+                };
+                requestAnimationFrame(draw);
+            };
+        }
+
+        const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+        // A moment to take in the page first, when it opens on this.
+        const powered = Promise.all([seen(trunk), wait(450)]).then(() => {
+            chart.classList.add('is-powered');
+            return feed(trunk);
+        });
+
+        for (const card of cards) {
+            const count = reset(card);
+            powered
+                .then(() => seen(card))
+                .then(() => feed(card))
+                .then(() => card.classList.add('is-on'))
+                .then(() => seen(card.querySelector('.metric')!, '0px 0px -6% 0px'))
+                .then(() => wait(250))
+                .then(count);
+        }
+    }
+</script>
 
 <style>
     .chart-section {
@@ -181,6 +318,10 @@ const { services } = Astro.props;
     }
 
     .metric {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 1rem;
         margin-top: 1.25rem;
         padding-top: 1rem;
         border-top: 1px solid var(--border);
@@ -195,6 +336,14 @@ const { services } = Astro.props;
         color: var(--accent);
     }
 
+    .metric-value :global(.said) {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+
     .metric-label {
         display: block;
         margin-top: 0.4rem;
@@ -203,20 +352,66 @@ const { services } = Astro.props;
         color: var(--text-dim);
     }
 
+    /* --- The pictures by the numbers --- */
+    .shows {
+        flex: none;
+        width: 3rem;
+        height: 3rem;
+    }
+
+    .rest,
+    .score {
+        fill: none;
+        stroke: var(--border);
+        stroke-width: 5;
+    }
+
+    .score {
+        stroke: var(--accent);
+        stroke-linecap: round;
+        stroke-dasharray: calc(var(--n, 1) * 90) 100;
+        transform: rotate(-90deg);
+        transform-origin: center;
+    }
+
+    .was,
+    .hour {
+        fill: var(--border);
+    }
+
+    .was + .was {
+        fill: none;
+        stroke: var(--border);
+        stroke-dasharray: 2 2.5;
+    }
+
+    .cost {
+        fill: var(--accent);
+        transform: scaleY(calc(1 - 0.7 * var(--n, 1)));
+        transform-origin: center 44px;
+    }
+
+    .is-back {
+        fill: var(--accent);
+        opacity: calc(var(--n, 1) * 10 - var(--i));
+    }
+
     /* --- Connectors --- */
     .trunk {
+        position: relative;
         width: 1px;
         height: 2.75rem;
         margin: 0 auto;
         background-color: var(--border);
+        transform-origin: top;
+        transition: background-color 0.3s ease, box-shadow 0.3s ease;
     }
 
     .branches {
         position: relative;
         display: grid;
         gap: var(--g);
-        /* Room for the stems above each card, and for the badges that hang
-           over the top edge. */
+        /* Room for the wires above each card. */
         padding: 3.75rem 0 0;
         margin: 0;
         list-style: none;
@@ -226,24 +421,68 @@ const { services } = Astro.props;
         position: relative;
     }
 
-    /* Stem: from the bus down to the top of the card. Its height matches
-       the row's top padding exactly, so it starts on the bus and ends on
-       the card with no break at either end. Its lower stretch runs behind
-       the badge, which is opaque and sits on the same centre line. */
-    .branch::before {
-        content: '';
+    /* The last stretch, down to the top of the card, is all a wire is until
+       there is room for the cards to stand side by side. Its height matches
+       the row's top padding exactly, so it starts at the trunk and ends on
+       the card with no break at either end. */
+    .wire {
         position: absolute;
-        top: -3.75rem;
-        left: 50%;
+        bottom: 100%;
+        /* Its middle on the middle, as the trunk's is. Not quite half a pixel,
+           because a third of the row comes out a hair short and would round
+           the other way from the trunk. */
+        left: calc(50% - 0.45px);
         width: 1px;
         height: 3.75rem;
+        pointer-events: none;
+    }
+
+    .along,
+    .down {
+        position: absolute;
+        top: 0;
+        left: 0;
         background-color: var(--border);
         transition: background-color 0.3s ease, box-shadow 0.3s ease;
     }
 
-    .branch:hover::before {
+    .along {
+        display: none;
+        width: 100%;
+        height: 1px;
+        transform-origin: right;
+    }
+
+    .down {
+        width: 1px;
+        height: 100%;
+        transform-origin: top;
+    }
+
+    .spark {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 5px;
+        height: 5px;
+        margin: -2px;
+        border-radius: 50%;
+        background-color: #ffe6eb;
+        box-shadow: 0 0 8px 2px var(--cta-hover), 0 0 22px 7px rgba(var(--accent-rgb), 0.55);
+        opacity: 0;
+    }
+
+    /* Pointing at a card lights its wire back to the root. */
+    .branch:hover .along,
+    .branch:hover .down,
+    .chart:has(.branch:hover) .trunk {
         background-color: var(--accent);
         box-shadow: 0 0 10px rgba(var(--accent-rgb), 0.7);
+    }
+
+    /* Over the other two, which start on the same spot. */
+    .branch:hover {
+        z-index: 1;
     }
 
     /* --- Layout --- */
@@ -252,26 +491,220 @@ const { services } = Astro.props;
             grid-template-columns: repeat(3, minmax(0, 1fr));
         }
 
-        /* Bus: spans centre of first card to centre of last, and sits at
-           the very top of the row so the trunk lands on it. */
-        .branches::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: calc(16.6667% - var(--g) / 3);
-            right: calc(16.6667% - var(--g) / 3);
-            height: 1px;
-            background-color: var(--border);
+        /* From the middle of its own card to the middle of the row. The right
+           hand one is the left hand one in a mirror. */
+        .is-left .wire,
+        .is-right .wire {
+            width: calc(100% + var(--g));
+        }
+
+        .is-right .wire {
+            left: auto;
+            right: calc(50% - 0.45px);
+            transform: scaleX(-1);
+        }
+
+        .is-left .along,
+        .is-right .along {
+            display: block;
         }
     }
 
     /* Stacked: the chart becomes a chain, each card hanging off the one
-       above. The bus is meaningless with a single column, so it is not
-       drawn at all rather than left as a stub. The gap has to clear the
-       stem, or the stem would run over the card above it. */
+       above. The gap has to clear the wire, or it would run over the card
+       above it. */
     @media (max-width: 859px) {
         .branches {
             gap: 3.75rem;
+        }
+    }
+
+    /* --- Powering up --- */
+    .is-off .trunk:not(.is-fed),
+    .is-off .branch:not(.is-fed, .is-on) :is(.along, .down) {
+        visibility: hidden;
+    }
+
+    .is-off .node,
+    .is-off .badge {
+        transition-duration: 0.6s;
+    }
+
+    .is-off:not(.is-powered) .badge {
+        color: var(--border);
+    }
+
+    .is-powered .badge {
+        animation: power-up 1.1s ease-out;
+    }
+
+    .trunk.is-fed {
+        animation: draw-down 0.42s linear backwards, cool 1.6s ease-out;
+    }
+
+    .trunk.is-fed .spark {
+        animation: run-down 0.42s linear both;
+    }
+
+    .is-fed .down {
+        animation: draw-down 0.5s linear backwards, cool 1.7s ease-out;
+    }
+
+    .is-fed .spark {
+        animation: run-down 0.5s linear both;
+    }
+
+    @media (min-width: 860px) {
+        :is(.is-left, .is-right).is-fed .along {
+            animation: draw-along 0.62s linear backwards, cool 1.9s ease-out;
+        }
+
+        :is(.is-left, .is-right).is-fed .down {
+            animation-delay: 0.62s;
+        }
+
+        :is(.is-left, .is-right).is-fed .spark {
+            animation: run-along 1.12s linear both;
+        }
+    }
+
+    @keyframes draw-down {
+        from {
+            transform: scaleY(0);
+        }
+    }
+
+    @keyframes draw-along {
+        from {
+            transform: scaleX(0);
+        }
+    }
+
+    /* Hot where the spark has just been, then the colour the line keeps. */
+    @keyframes cool {
+
+        0%,
+        35% {
+            background-color: var(--cta-hover);
+            box-shadow: 0 0 9px rgba(var(--accent-rgb), 0.9);
+        }
+    }
+
+    /* Moved by its own box, which is as long as the line. */
+    @keyframes run-down {
+        0% {
+            top: 0;
+            opacity: 1;
+        }
+
+        90% {
+            opacity: 1;
+        }
+
+        100% {
+            top: 100%;
+            opacity: 0;
+        }
+    }
+
+    @keyframes run-along {
+        0% {
+            left: 100%;
+            top: 0;
+            opacity: 1;
+        }
+
+        55.36% {
+            left: 0;
+            top: 0;
+        }
+
+        95% {
+            opacity: 1;
+        }
+
+        100% {
+            left: 0;
+            top: 100%;
+            opacity: 0;
+        }
+    }
+
+    @keyframes power-up {
+        30% {
+            border-color: var(--cta-hover);
+            color: var(--heading);
+            box-shadow: 0 0 0 1px var(--accent), 0 0 26px 4px rgba(var(--accent-rgb), 0.75);
+        }
+    }
+
+    /* A card that has no power yet is an outline with nothing on it. */
+    .is-off .branch:not(.is-on) .node {
+        background-color: transparent;
+        border-color: rgba(255, 255, 255, 0.07);
+    }
+
+    .is-off .branch .node > *,
+    .is-off .branch .builds li {
+        transition: opacity 0.5s ease, transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .is-off .branch:not(.is-on) .node > *,
+    .is-off .branch:not(.is-on) .builds li {
+        opacity: 0;
+        transform: translateY(0.6rem);
+    }
+
+    .is-off .branch .node > :nth-child(2) {
+        transition-delay: 0.08s;
+    }
+
+    .is-off .branch .node > :nth-child(3),
+    .is-off .branch .builds li:first-child {
+        transition-delay: 0.16s;
+    }
+
+    .is-off .branch .builds li:nth-child(2) {
+        transition-delay: 0.28s;
+    }
+
+    .is-off .branch .builds li:nth-child(3) {
+        transition-delay: 0.4s;
+    }
+
+    .is-off .branch .metric {
+        transition-delay: 0.45s;
+    }
+
+    .is-off .builds polyline {
+        stroke-dasharray: 1 1;
+        transition: stroke-dashoffset 0.45s ease-out 0.3s;
+    }
+
+    .is-off .builds li:nth-child(2) polyline {
+        transition-delay: 0.42s;
+    }
+
+    .is-off .builds li:nth-child(3) polyline {
+        transition-delay: 0.54s;
+    }
+
+    .is-off .branch:not(.is-on) polyline {
+        stroke-dashoffset: 1.05;
+    }
+
+    /* It arrives at the top of the card and the light goes round it. */
+    .is-off .is-on .node {
+        animation: come-on 1.3s ease-out;
+    }
+
+    @keyframes come-on {
+        0% {
+            border-color: var(--cta-hover);
+            box-shadow:
+                0 0 0 1px rgba(var(--accent-rgb), 0.8),
+                0 0 28px rgba(var(--accent-rgb), 0.55),
+                0 0 80px rgba(var(--accent-rgb), 0.25);
         }
     }
 
@@ -279,7 +712,9 @@ const { services } = Astro.props;
 
         .node,
         .badge,
-        .branch::before {
+        .trunk,
+        .along,
+        .down {
             transition: none;
         }
 
