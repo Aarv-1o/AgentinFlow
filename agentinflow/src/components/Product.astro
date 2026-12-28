@@ -18,7 +18,41 @@
 // The Knight has no link on purpose. It is in closed testing, so its Play
 // Store page is a 404 for the public. Give it a `link` once it is released.
 // Cards omit the button when link is null.
+//
+// Attentry's card carries its download count from both stores it is in. The
+// page is built with the counts of that day, and the script asks for today's.
+import { LAST_KNOWN, readDownloads } from '../scripts/downloads.js';
+
+const counts = await readDownloads();
+const stores = [
+    {
+        key: 'openVsx',
+        name: 'Open VSX',
+        href: 'https://open-vsx.org/extension/attentry/attentry',
+        count: counts.openVsx ?? LAST_KNOWN.openVsx
+    },
+    {
+        key: 'marketplace',
+        name: 'VS Marketplace',
+        href: 'https://marketplace.visualstudio.com/items?itemName=attentry.attentry',
+        count: counts.marketplace ?? LAST_KNOWN.marketplace
+    }
+];
+const total = stores.reduce((sum, store) => sum + store.count, 0);
+
 const products = [
+    {
+        name: 'Attentry',
+        tagline: 'Checks AI-written code',
+        blurb: 'Your AI writes the code. Attentry checks it, without AI. It catches security holes, crash risks and copied code as Claude Code and Codex work, and your code stays on your laptop.',
+        icon: '/img/product-attentry.svg',
+        link: {
+            label: 'Visit Attentry',
+            href: 'https://attentry.js.org'
+        },
+        platform: 'VS Code, Cursor, Windsurf · Free, open source',
+        stores
+    },
     {
         name: 'GitNomad',
         tagline: 'Mobile Git IDE',
@@ -120,6 +154,29 @@ const products = [
                         </h3>
                         <p>{pr.blurb}</p>
 
+                        {pr.stores && (
+                            <div class="downloads">
+                                <div class="total">
+                                    <span class="count" data-count="total">{total.toLocaleString('en')}</span>
+                                    <span class="count-label">
+                                        downloads
+                                        {/* Shown once the stores have answered. */}
+                                        <span class="live" hidden>Live</span>
+                                    </span>
+                                </div>
+                                <ul class="stores">
+                                    {pr.stores.map((store) => (
+                                        <li>
+                                            <a href={store.href} target="_blank" rel="noopener">
+                                                <span class="store-count" data-count={store.key}>{store.count.toLocaleString('en')}</span>
+                                                <span class="store-name">{store.name} <span class="arrow" aria-hidden="true">↗</span></span>
+                                            </a>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </div>
+                        )}
+
                         <div class="product-foot">
                             {pr.link && (
                                 <a class="store-link" href={pr.link.href} target="_blank" rel="noopener">
@@ -158,8 +215,12 @@ const products = [
     /* Same ground as Our work above it. The clear top padding is the gap
        between the two sections - no divider rule. */
     .product {
+        /* Over the GO key, which comes down from here into the section below:
+           it falls behind the cards and the arrows. No ground of its own, so
+           the key shows in the space between them; the page's is the same. */
+        position: relative;
+        z-index: 2;
         padding: clamp(5rem, 14vh, 9rem) 1.5rem clamp(4rem, 12vh, 8rem);
-        background-color: var(--bg);
     }
 
     /* Matches the Our work column so the two stack on one axis. */
@@ -233,9 +294,18 @@ const products = [
         margin: 1rem auto 0;
     }
 
+    /* More names than a phone is wide, so it slides, and the script keeps
+       the current one in view. */
     .picker {
         display: flex;
         gap: clamp(1rem, 3vw, 2rem);
+        min-width: 0;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
+    .picker::-webkit-scrollbar {
+        display: none;
     }
 
     .pick {
@@ -246,6 +316,7 @@ const products = [
         color: var(--text-dim);
         font: inherit;
         font-size: 0.9rem;
+        white-space: nowrap;
         cursor: pointer;
         box-shadow: inset 0 -2px 0 transparent;
         transition: color 0.25s ease, box-shadow 0.25s ease;
@@ -385,6 +456,92 @@ const products = [
         line-height: 1.65;
     }
 
+    /* --- Downloads --- */
+    .downloads {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: end;
+        gap: 1.25rem clamp(1.5rem, 4vw, 2.5rem);
+        margin-top: 1.5rem;
+    }
+
+    .count,
+    .store-count {
+        display: block;
+        font-family: var(--font-display);
+        line-height: 1;
+        letter-spacing: -0.02em;
+        color: var(--heading);
+        /* So the words beside it hold still while it runs. */
+        font-variant-numeric: tabular-nums;
+    }
+
+    .count {
+        font-size: clamp(2.1rem, 5vw, 2.75rem);
+    }
+
+    .store-count {
+        font-size: 1.25rem;
+    }
+
+    .count-label,
+    .store-name {
+        display: block;
+        margin-top: 0.45rem;
+        font-size: 0.85rem;
+        color: var(--text-dim);
+    }
+
+    .stores {
+        display: flex;
+        gap: clamp(1.25rem, 3vw, 2rem);
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .stores a {
+        display: block;
+        text-decoration: none;
+    }
+
+    .stores .store-name {
+        transition: color 0.25s ease;
+    }
+
+    .stores a:hover .store-name,
+    .stores a:focus-visible .store-name {
+        color: var(--heading);
+    }
+
+    .live {
+        margin-left: 0.5rem;
+        white-space: nowrap;
+        color: var(--text);
+    }
+
+    .live::before {
+        content: '';
+        display: inline-block;
+        width: 0.45rem;
+        height: 0.45rem;
+        margin-right: 0.4rem;
+        border-radius: 50%;
+        background-color: var(--success);
+        animation: live 2.4s ease-out infinite;
+    }
+
+    @keyframes live {
+        from {
+            box-shadow: 0 0 0 0 rgba(var(--success-rgb), 0.55);
+        }
+
+        60%,
+        to {
+            box-shadow: 0 0 0 0.45rem rgba(var(--success-rgb), 0);
+        }
+    }
+
     .product-foot {
         display: flex;
         flex-wrap: wrap;
@@ -450,6 +607,12 @@ const products = [
         .steps {
             display: flex;
         }
+
+        /* Side by side with the total, rather than under it. */
+        .stores {
+            padding-left: clamp(1.5rem, 4vw, 2.5rem);
+            border-left: 1px solid var(--border);
+        }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -460,6 +623,10 @@ const products = [
         .pick,
         .step {
             transition: none;
+        }
+
+        .live::before {
+            animation: none;
         }
 
         .product-card:hover {
@@ -474,6 +641,8 @@ const products = [
 </style>
 
 <script>
+    import { counter } from '../scripts/counter';
+
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
 
     document.querySelectorAll<HTMLElement>('.carousel').forEach((carousel) => {
@@ -482,6 +651,7 @@ const products = [
 
         const cards = [...track.querySelectorAll<HTMLElement>('.product-card')];
         const picks = [...carousel.querySelectorAll<HTMLElement>('.pick')];
+        const picker = carousel.querySelector<HTMLElement>('.picker')!;
         const steps = [...carousel.querySelectorAll<HTMLElement>('.step')];
         let active = -1;
 
@@ -507,6 +677,11 @@ const products = [
             picks.forEach((pick, i) => {
                 if (i === active) pick.setAttribute('aria-current', 'true');
                 else pick.removeAttribute('aria-current');
+            });
+            const pick = picks[active];
+            picker.scrollTo({
+                left: pick.offsetLeft - picker.offsetLeft - (picker.clientWidth - pick.offsetWidth) / 2,
+                behavior: reduced.matches ? 'auto' : 'smooth'
             });
             steps.forEach((step) => {
                 const target = active + Number(step.dataset.step);
@@ -535,4 +710,51 @@ const products = [
         sync();
         carousel.classList.add('is-ready');
     });
+
+    // --- Attentry's downloads ---
+    // They run up from nothing when the card is first seen, and are asked for
+    // again every so often for as long as it stays in view.
+    const ASK_EVERY = 120_000;
+    const downloads = document.querySelector<HTMLElement>('.downloads');
+
+    if (downloads) {
+        const live = downloads.querySelector<HTMLElement>('.live')!;
+        const numbers = [...downloads.querySelectorAll<HTMLElement>('[data-count]')].map((el) => {
+            const show = (n: number) => (el.textContent = Math.round(n).toLocaleString('en'));
+            const known = Number(el.textContent!.replace(/\D/g, ''));
+            const to = reduced.matches ? show : counter(show).to;
+            return { key: el.dataset.count!, known, to, show };
+        });
+        if (!reduced.matches) numbers.forEach((n) => n.show(0));
+
+        const showAll = () => numbers.forEach((n) => n.to(n.known));
+
+        const ask = async () => {
+            try {
+                const reply = await fetch('/api/downloads');
+                if (!reply.ok) return;
+                const counts: Record<string, number | null> = await reply.json();
+                const stores = numbers.filter((n) => n.key !== 'total');
+                // A store that did not answer keeps the count it had. So does one
+                // that has gone down: the Marketplace's own servers differ by a
+                // download or two, and would have the number stepping back and forth.
+                stores.forEach((n) => (n.known = Math.max(n.known, counts[n.key] ?? 0)));
+                numbers.find((n) => n.key === 'total')!.known = stores.reduce((sum, n) => sum + n.known, 0);
+                live.hidden = stores.some((n) => counts[n.key] == null);
+                showAll();
+            } catch {
+                // Offline, or a host without the function: the counts from the
+                // day the page was built stay up, and nothing claims to be live.
+            }
+        };
+
+        let timer = 0;
+        new IntersectionObserver(([entry]) => {
+            clearInterval(timer);
+            if (!entry.isIntersecting) return;
+            showAll();
+            ask();
+            timer = window.setInterval(() => document.hidden || ask(), ASK_EVERY);
+        }, { threshold: 0.5 }).observe(downloads);
+    }
 </script>
